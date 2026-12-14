@@ -3,6 +3,7 @@ import { BiometricLockScreen } from './components/BiometricLockScreen';
 import { BottomNav, type TabKey } from './components/BottomNav';
 import { FoodScannerModal } from './components/FoodScannerModal';
 import { HomeTab } from './components/HomeTab';
+import { InstallAppButton } from './components/InstallAppButton';
 import { MealPlanTab } from './components/MealPlanTab';
 import { MemberSwitcherBar } from './components/MemberSwitcherBar';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -116,15 +117,18 @@ export function App() {
               Quản lý dinh dưỡng
             </span>
           </div>
-          <span
-            className={`rounded-full px-2.5 py-1 text-[10px] font-bold border ${
-              isCloudConnected
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-white/80 text-slate-500 border-slate-200'
-            }`}
-          >
-            {isCloudConnected ? '☁️ Cloud' : '📱 Offline'}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <InstallAppButton />
+            <span
+              className={`rounded-full px-2.5 py-1 text-[10px] font-bold border ${
+                isCloudConnected
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-white/80 text-slate-500 border-slate-200'
+              }`}
+            >
+              {isCloudConnected ? '☁️ Cloud' : '📱 Offline'}
+            </span>
+          </div>
         </header>
 
         <MemberSwitcherBar

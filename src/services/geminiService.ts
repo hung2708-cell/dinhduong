@@ -10,12 +10,51 @@ import type {
 import type { LunarDateInfo } from '../utils/lunarCalendar';
 import type { WeatherInfo } from '../hooks/useWeather';
 
-const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
 
-function getEndpoint(apiKey: string): string {
-  return `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(
+function getEndpoint(apiKey: string, model: string): string {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
     apiKey.trim()
   )}`;
+}
+
+async function callGeminiAPI(apiKey: string, payload: unknown): Promise<Record<string, unknown>> {
+  let lastStatus = 0;
+  let lastErrorText = '';
+
+  for (const model of GEMINI_MODELS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(getEndpoint(apiKey, model), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (response.ok) {
+        return (await response.json()) as Record<string, unknown>;
+      }
+
+      lastStatus = response.status;
+      lastErrorText = await response.text();
+
+      // Retry on transient 503/429, or break to next fallback model on 404/503
+      if (response.status === 503 || response.status === 429) {
+        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+        continue;
+      }
+      if (response.status === 404) {
+        break;
+      }
+      throw new Error(`Lỗi Gemini API (${response.status}): ${lastErrorText.slice(0, 160)}`);
+    }
+  }
+
+  if (lastStatus === 503 || lastStatus === 429) {
+    throw new Error(
+      `Máy chủ AI đang quá tải tạm thời (${lastStatus}). Vui lòng bấm thử lại sau vài giây.`
+    );
+  }
+  throw new Error(`Lỗi Gemini API (${lastStatus}): ${lastErrorText.slice(0, 160)}`);
 }
 
 /**
@@ -104,36 +143,26 @@ CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON hợp lệ (không thêm markdown, kh�
   "advice": "Nhận xét ngắn gọn 1-2 câu bằng tiếng Việt về mức độ phù hợp với mục tiêu ${goalText} của người dùng và gợi ý nhỏ nếu cần."
 }`;
 
-  const response = await fetch(getEndpoint(apiKey), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            {
-              inlineData: {
-                mimeType,
-                data: base64Image,
-              },
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await callGeminiAPI(apiKey, {
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          {
+            inlineData: {
+              mimeType,
+              data: base64Image,
             },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
+          },
+        ],
       },
-    }),
+    ],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+    },
   });
-
-  if (!response.ok) {
-    const errBody = await response.text();
-    throw new Error(`Lỗi Gemini API (${response.status}): ${errBody.slice(0, 180)}`);
-  }
-
-  const data = await response.json();
   const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   if (!rawText) {
     throw new Error('AI không trả về dữ liệu phân tích. Vui lòng thử ảnh rõ nét hơn.');
@@ -233,24 +262,14 @@ CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON hợp lệ theo đúng cấu trúc sau
 }
 Lưu ý: mealType chỉ được dùng các giá trị: "breakfast", "lunch", "dinner", "snack".`;
 
-  const response = await fetch(getEndpoint(apiKey), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.6,
-        responseMimeType: 'application/json',
-      },
-    }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await callGeminiAPI(apiKey, {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.6,
+      responseMimeType: 'application/json',
+    },
   });
-
-  if (!response.ok) {
-    const errBody = await response.text();
-    throw new Error(`Lỗi Gemini API (${response.status}): ${errBody.slice(0, 180)}`);
-  }
-
-  const data = await response.json();
   const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   if (!rawText) {
     throw new Error('AI không trả về thực đơn. Vui lòng thử lại.');
@@ -304,24 +323,14 @@ CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON hợp lệ (không thêm markdown) the
   "fat": 22
 }`;
 
-  const response = await fetch(getEndpoint(apiKey), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
-      },
-    }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await callGeminiAPI(apiKey, {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+    },
   });
-
-  if (!response.ok) {
-    const errBody = await response.text();
-    throw new Error(`Lỗi Gemini API (${response.status}): ${errBody.slice(0, 180)}`);
-  }
-
-  const data = await response.json();
   const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   if (!rawText) {
     throw new Error('AI không trả về dữ liệu dinh dưỡng. Vui lòng thử lại.');
@@ -381,19 +390,11 @@ CHỈ TRẢ VỀ DUY NHẤT 1 MẢNG JSON hợp lệ:
   }
 ]`;
 
-  const response = await fetch(getEndpoint(apiKey), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4, responseMimeType: 'application/json' },
-    }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await callGeminiAPI(apiKey, {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.4, responseMimeType: 'application/json' },
   });
-
-  if (!response.ok) {
-    throw new Error(`Lỗi Gemini API (${response.status})`);
-  }
-  const data = await response.json();
   const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
   const parsed = JSON.parse(extractJsonText(rawText)) as DeficitSnackSuggestion[];
   return Array.isArray(parsed) ? parsed.slice(0, 3) : [];
@@ -419,19 +420,11 @@ Hãy tư vấn ngắn gọn, tích cực (không gây áp lực), chỉ trả v�
   "nextMealAdvice": "Gợi ý thực đơn thanh đạm cho bữa tiếp theo hoặc ngày mai để cân bằng lại an toàn."
 }`;
 
-  const response = await fetch(getEndpoint(apiKey), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4, responseMimeType: 'application/json' },
-    }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await callGeminiAPI(apiKey, {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.4, responseMimeType: 'application/json' },
   });
-
-  if (!response.ok) {
-    throw new Error(`Lỗi Gemini API (${response.status})`);
-  }
-  const data = await response.json();
   const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
   const parsed = JSON.parse(extractJsonText(rawText)) as {
     exerciseAdvice?: string;
@@ -470,19 +463,11 @@ CHỈ TRẢ VỀ DUY NHẤT 1 MẢNG JSON hợp lệ:
 ]
 Lưu ý: category chỉ được là 1 trong 3 chuỗi: "Thịt / Cá / Trứng", "Rau củ / Trái cây", "Gia vị / Đồ khô".`;
 
-  const response = await fetch(getEndpoint(apiKey), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
-    }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await callGeminiAPI(apiKey, {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
   });
-
-  if (!response.ok) {
-    throw new Error(`Lỗi Gemini API (${response.status})`);
-  }
-  const data = await response.json();
   const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
   const parsed = JSON.parse(extractJsonText(rawText)) as Array<{
     name?: string;
