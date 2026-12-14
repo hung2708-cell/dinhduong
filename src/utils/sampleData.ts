@@ -2,15 +2,15 @@ import type { DailyLog, UserProfile, WeightRecord } from '../types/nutrition';
 import { getPastDatesISO, getTodayISO } from './calculations';
 
 export const DEFAULT_PROFILE: UserProfile = {
-  name: 'Minh Anh',
+  name: 'Chính chủ',
   age: 27,
   gender: 'female',
   heightCm: 162,
-  weightKg: 58,
-  targetWeightKg: 53,
+  weightKg: 55,
+  targetWeightKg: 52,
   activityLevel: 'light',
   goal: 'lose',
-  onboardingCompleted: false,
+  onboardingCompleted: true,
 };
 
 export function createSampleData(profile: UserProfile): {

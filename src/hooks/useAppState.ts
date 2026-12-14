@@ -70,59 +70,57 @@ function readStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function stripSampleData(list: TrackedMember[]): TrackedMember[] {
+  return list
+    .filter((m) => m.id !== 'member-sample-1')
+    .map((m) => {
+      const cleanedLogs: Record<string, DailyLog> = {};
+      for (const [date, log] of Object.entries(m.dailyLogs || {})) {
+        const realMeals = (log.meals || []).filter(
+          (item) => !item.id.startsWith('sample-') && !item.id.startsWith('hist-')
+        );
+        const hadOnlySample = (log.meals || []).length > 0 && realMeals.length === 0;
+        if (realMeals.length > 0 || (!hadOnlySample && (log.waterMl > 0 || (log.exercises || []).length > 0))) {
+          cleanedLogs[date] = {
+            ...log,
+            meals: realMeals,
+            waterMl: hadOnlySample ? 0 : log.waterMl,
+          };
+        }
+      }
+      const cleanName = m.id === 'owner-self' && m.name === 'Minh Anh' ? 'Chính chủ' : m.name;
+      return {
+        ...m,
+        name: cleanName,
+        profile: {
+          ...m.profile,
+          name: cleanName,
+        },
+        dailyLogs: cleanedLogs,
+      };
+    });
+}
+
 function buildInitialMembers(): TrackedMember[] {
   const existing = readStorage<TrackedMember[] | null>(KEYS.MEMBERS, null);
-  if (existing && existing.length > 0) return existing;
-
-  const legacyProfile = readStorage<UserProfile>(KEYS.PROFILE, DEFAULT_PROFILE);
-  const sample = createSampleData(legacyProfile);
-  const legacyLogs = readStorage<Record<string, DailyLog> | null>(KEYS.DAILY_LOGS, null);
-  const legacyWeights = readStorage<WeightRecord[] | null>(KEYS.WEIGHT_HISTORY, null);
-  const legacyFasting = readStorage<FastingState>(KEYS.FASTING_STATE, {
-    enabled: false,
-    protocol: '16:8',
-    startTime: null,
-  });
+  if (existing && existing.length > 0) {
+    const cleaned = stripSampleData(existing);
+    if (cleaned.length > 0) return cleaned;
+  }
 
   const ownerMember: TrackedMember = {
     id: 'owner-self',
-    name: legacyProfile.name || 'Chính chủ',
+    name: DEFAULT_PROFILE.name,
     role: 'Chính chủ',
     avatarColor: AVATAR_COLORS[0],
-    profile: { ...legacyProfile, onboardingCompleted: true },
-    fastingState: legacyFasting,
-    dailyLogs: legacyLogs && Object.keys(legacyLogs).length > 0 ? legacyLogs : sample.dailyLogs,
-    weightHistory:
-      legacyWeights && legacyWeights.length > 0 ? legacyWeights : sample.weightHistory,
-    createdAt: Date.now() - 86400000,
-  };
-
-  const sampleFamilyProfile: UserProfile = {
-    name: 'Minh Khôi',
-    age: 31,
-    gender: 'male',
-    heightCm: 174,
-    weightKg: 74,
-    targetWeightKg: 69,
-    activityLevel: 'moderate',
-    goal: 'lose',
-    onboardingCompleted: true,
-  };
-  const sampleFamilyData = createSampleData(sampleFamilyProfile);
-
-  const sampleMember: TrackedMember = {
-    id: 'member-sample-1',
-    name: 'Minh Khôi',
-    role: 'Thành viên theo dõi',
-    avatarColor: AVATAR_COLORS[1],
-    profile: sampleFamilyProfile,
+    profile: { ...DEFAULT_PROFILE },
     fastingState: { enabled: false, protocol: '16:8', startTime: null },
-    dailyLogs: sampleFamilyData.dailyLogs,
-    weightHistory: sampleFamilyData.weightHistory,
+    dailyLogs: {},
+    weightHistory: [{ date: getTodayISO(), weightKg: DEFAULT_PROFILE.weightKg }],
     createdAt: Date.now(),
   };
 
-  return [ownerMember, sampleMember];
+  return [ownerMember];
 }
 
 export function useAppState() {
@@ -255,13 +253,21 @@ export function useAppState() {
             if (!cancelled) {
               setFirebaseUser(user);
               if (user) {
+                const displayName = user.displayName || user.email?.split('@')[0] || 'Chính chủ';
                 setOwnerAccount({
                   id: user.uid,
-                  name: user.displayName || user.email?.split('@')[0] || 'Chính chủ',
+                  name: displayName,
                   email: user.email || '',
                   avatarUrl: user.photoURL || undefined,
                   authType: user.providerData[0]?.providerId === 'google.com' ? 'google' : 'firebase-email',
                 });
+                setMembers((prev) =>
+                  prev.map((m) =>
+                    m.id === 'owner-self' && (m.name === 'Chính chủ' || m.name === 'Minh Anh')
+                      ? { ...m, name: displayName, profile: { ...m.profile, name: displayName } }
+                      : m
+                  )
+                );
               }
             }
           });
@@ -286,7 +292,10 @@ export function useAppState() {
     if (!firebaseDb || !firebaseUser) return;
 
     const unsubMembers = subscribeMembersListCloud(firebaseDb, firebaseUser.uid, (cloudMembers) => {
-      setMembers(cloudMembers);
+      const cleaned = stripSampleData(cloudMembers);
+      if (cleaned.length > 0) {
+        setMembers(cleaned);
+      }
     });
 
     const unsubLegacy = subscribeUserCloudData(firebaseDb, firebaseUser.uid, {
