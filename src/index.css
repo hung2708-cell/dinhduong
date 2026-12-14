@@ -7,6 +7,7 @@
   }
 
   body {
+    overscroll-behavior-y: contain;
     background-color: #FAFBF9;
     background-image:
       radial-gradient(at 10% 0%, rgba(52, 211, 153, 0.12) 0px, transparent 50%),

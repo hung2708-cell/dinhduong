@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { BiometricLockScreen } from './components/BiometricLockScreen';
 import { BottomNav, type TabKey } from './components/BottomNav';
 import { FoodScannerModal } from './components/FoodScannerModal';
@@ -12,6 +13,7 @@ import { ProfileTab } from './components/ProfileTab';
 import { StatsTab } from './components/StatsTab';
 import { useAppState } from './hooks/useAppState';
 import { useCalendarReminders } from './hooks/useCalendarReminders';
+import { usePullToRefresh } from './hooks/usePullToRefresh';
 import { useWeather } from './hooks/useWeather';
 import { convertSolarToLunar } from './utils/lunarCalendar';
 
@@ -20,6 +22,7 @@ export function App() {
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const weather = useWeather();
+  const { pullDistance, isRefreshing, isReadyToRelease } = usePullToRefresh();
 
   const {
     ownerAccount,
@@ -104,6 +107,27 @@ export function App() {
 
   return (
     <div className="min-h-screen flex justify-center">
+      {/* Pull-to-refresh floating indicator */}
+      {(pullDistance > 0 || isRefreshing) && (
+        <div
+          className="fixed top-3 inset-x-0 z-50 flex justify-center pointer-events-none transition-transform duration-150"
+          style={{ transform: `translateY(${Math.max(0, pullDistance - 28)}px)` }}
+        >
+          <div className="flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-xs font-bold text-emerald-700 shadow-lg border border-emerald-200 backdrop-blur-md">
+            <RefreshCw
+              className={`h-4 w-4 text-emerald-600 ${isRefreshing ? 'animate-spin' : ''}`}
+            />
+            <span>
+              {isRefreshing
+                ? 'Đang cập nhật dữ liệu...'
+                : isReadyToRelease
+                ? 'Thả ra để làm mới'
+                : 'Kéo xuống để làm mới'}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Mobile-first responsive shell */}
       <main className="w-full max-w-lg px-4 pt-3">
         {/* Top App Brand Header */}
