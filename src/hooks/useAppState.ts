@@ -422,6 +422,8 @@ export function useAppState() {
   const logoutOwner = useCallback(async () => {
     localStorage.setItem(KEYS.LOGGED_OUT_FLAG, '1');
     localStorage.removeItem(KEYS.OWNER_ACCOUNT);
+    localStorage.removeItem('nutrimint_bio_unlocked_at_v1');
+    sessionStorage.removeItem('nutrimint_bio_unlocked_v1');
     setOwnerAccount(null);
     setFirebaseUser(null);
     if (firebaseAuth) {

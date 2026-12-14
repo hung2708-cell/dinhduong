@@ -91,26 +91,18 @@ export function App() {
 
   const [isBiometricUnlocked, setIsBiometricUnlocked] = useState(() => {
     if (!biometricLock.enabled) return true;
-    return sessionStorage.getItem('nutrimint_bio_unlocked_v1') === '1';
+    const unlockedAt = Number(localStorage.getItem('nutrimint_bio_unlocked_at_v1') || '0');
+    return Date.now() - unlockedAt < 24 * 60 * 60 * 1000;
   });
 
   const handleUnlockBiometric = () => {
-    sessionStorage.setItem('nutrimint_bio_unlocked_v1', '1');
+    localStorage.setItem('nutrimint_bio_unlocked_at_v1', String(Date.now()));
     setIsBiometricUnlocked(true);
   };
 
   const calendarNotification = useCalendarReminders(reminders, markReminderNotified);
 
   const todayLunarInfo = useMemo(() => convertSolarToLunar(todayISO), [todayISO]);
-
-  if (biometricLock.enabled && !isBiometricUnlocked) {
-    return (
-      <BiometricLockScreen
-        settings={biometricLock}
-        onUnlock={handleUnlockBiometric}
-      />
-    );
-  }
 
   if (!ownerAccount) {
     return (
@@ -119,6 +111,15 @@ export function App() {
         onLoginLocal={loginLocalOwner}
         onRegisterLocal={registerLocalOwner}
         onQuickDemo={loginQuickDemoOwner}
+      />
+    );
+  }
+
+  if (biometricLock.enabled && !isBiometricUnlocked) {
+    return (
+      <BiometricLockScreen
+        settings={biometricLock}
+        onUnlock={handleUnlockBiometric}
       />
     );
   }
@@ -265,10 +266,10 @@ export function App() {
             onUpdateBiometricLock={(next) => {
               setBiometricLock(next);
               if (next.enabled) {
-                sessionStorage.setItem('nutrimint_bio_unlocked_v1', '1');
+                localStorage.setItem('nutrimint_bio_unlocked_at_v1', String(Date.now()));
                 setIsBiometricUnlocked(true);
               } else {
-                sessionStorage.removeItem('nutrimint_bio_unlocked_v1');
+                localStorage.removeItem('nutrimint_bio_unlocked_at_v1');
               }
             }}
             firebaseAuth={firebaseAuth}
