@@ -178,6 +178,8 @@ const TEMPLATES_BY_GOAL: Record<GoalType, MealTemplate[]> = {
 export interface InstantMealSuggestionResult {
   age: number;
   ageGroupLabel: string;
+  bmiStatusLabel: string;
+  bmiBadgeClass: string;
   summary: string;
   meals: AIMealItem[];
 }
@@ -192,7 +194,34 @@ export function generateInstantMealSuggestions(
   }
 ): InstantMealSuggestionResult {
   const age = getEffectiveAge(profile);
-  const templates = TEMPLATES_BY_GOAL[profile.goal] || TEMPLATES_BY_GOAL.maintain;
+
+  // Determine BMI-aware diet strategy per member
+  const isUnderweight = metrics.bmi < 18.5;
+  const isOverweight = metrics.bmi >= 23;
+
+  let effectiveGoal: GoalType = profile.goal;
+  let bmiStatusLabel = 'Cân đối (Bình thường)';
+  let bmiBadgeClass = 'bg-emerald-100 text-emerald-700';
+  let bmiAdvice = 'Duy trì thực đơn cân bằng 30% Đạm - 40% Tinh bột - 30% Béo.';
+
+  if (isUnderweight) {
+    effectiveGoal = 'gain';
+    bmiStatusLabel = `Suy dinh dưỡng / Thiếu cân (BMI ${metrics.bmi})`;
+    bmiBadgeClass = 'bg-sky-100 text-sky-800';
+    bmiAdvice =
+      'Chế độ phục hồi dinh dưỡng: tăng đạm dễ hấp thu (trứng, sữa, cá, thịt nạc), chất béo tốt (bơ, hạt) và ăn đủ 4 bữa/ngày.';
+  } else if (isOverweight) {
+    effectiveGoal = 'lose';
+    bmiStatusLabel =
+      metrics.bmi >= 25
+        ? `Béo phì (BMI ${metrics.bmi})`
+        : `Thừa cân (BMI ${metrics.bmi})`;
+    bmiBadgeClass = 'bg-amber-100 text-amber-800';
+    bmiAdvice =
+      'Chế độ kiểm soát thừa cân: giảm tinh bột trắng & đồ ngọt, ưu tiên gạo lứt, rau xanh giàu xơ, đạm nạc và ăn tối nhẹ trước 19h30.';
+  }
+
+  const templates = TEMPLATES_BY_GOAL[effectiveGoal] || TEMPLATES_BY_GOAL.maintain;
 
   let ageGroupLabel = 'Trưởng thành (18–49 tuổi)';
   let ageTip = 'Ưu tiên đủ đạm nạc và cân đối 3 nhóm Macro.';
@@ -204,7 +233,7 @@ export function generateInstantMealSuggestions(
     ageTip = 'Ưu tiên món mềm dễ tiêu, ít muối và tăng chất xơ rau xanh.';
   }
 
-  const extraNotes: string[] = [ageTip];
+  const extraNotes: string[] = [bmiAdvice, ageTip];
   if (context?.lunarInfo?.isVegetarianDay) {
     extraNotes.push('Hôm nay là Mùng 1/Rằm Âm lịch: có thể thay thịt cá bằng đậu phụ & nấm.');
   }
@@ -245,7 +274,9 @@ export function generateInstantMealSuggestions(
   return {
     age,
     ageGroupLabel,
-    summary: `Tính cho ${age} tuổi • ${profile.heightCm}cm • ${profile.weightKg}kg (${metrics.targetCalories} kcal/ngày). ${extraNotes.join(' ')}`,
+    bmiStatusLabel,
+    bmiBadgeClass,
+    summary: `Cho ${profile.name || 'thành viên'} (${age} tuổi • ${profile.heightCm}cm • ${profile.weightKg}kg • ${metrics.targetCalories} kcal/ngày). ${extraNotes.join(' ')}`,
     meals,
   };
 }

@@ -18,7 +18,19 @@ import { useWeather } from './hooks/useWeather';
 import { convertSolarToLunar } from './utils/lunarCalendar';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    const saved = sessionStorage.getItem('nutrimint_active_tab_v1') as TabKey | null;
+    if (saved && ['home', 'meal-plan', 'stats', 'profile'].includes(saved)) {
+      return saved;
+    }
+    return 'home';
+  });
+
+  const handleSelectTab = (tab: TabKey) => {
+    sessionStorage.setItem('nutrimint_active_tab_v1', tab);
+    setActiveTab(tab);
+  };
+
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const weather = useWeather();
@@ -272,7 +284,7 @@ export function App() {
 
       <BottomNav
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         onOpenScanner={() => setScannerOpen(true)}
       />
 

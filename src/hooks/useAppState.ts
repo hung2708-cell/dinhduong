@@ -174,7 +174,14 @@ export function useAppState() {
   );
 
   const todayISO = getTodayISO();
-  const [selectedDate, setSelectedDate] = useState<string>(todayISO);
+  const [selectedDate, setSelectedDateState] = useState<string>(() => {
+    return sessionStorage.getItem('nutrimint_selected_date_v1') || todayISO;
+  });
+
+  const setSelectedDate = useCallback((date: string) => {
+    sessionStorage.setItem('nutrimint_selected_date_v1', date);
+    setSelectedDateState(date);
+  }, []);
 
   const [firebaseAuth, setFirebaseAuth] = useState<Auth | null>(null);
   const [firebaseDb, setFirebaseDb] = useState<Firestore | null>(null);

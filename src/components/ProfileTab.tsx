@@ -415,7 +415,12 @@ export function ProfileTab({
               <h2 className="text-sm font-bold text-slate-800">
                 Gợi ý món ăn phù hợp trong ngày
               </h2>
-              <p className="text-[11px] text-slate-500">{instantPlan.ageGroupLabel}</p>
+              <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${instantPlan.bmiBadgeClass}`}>
+                  {instantPlan.bmiStatusLabel}
+                </span>
+                <span className="text-[11px] text-slate-500">{instantPlan.ageGroupLabel}</span>
+              </div>
             </div>
           </div>
           <button

@@ -165,11 +165,16 @@ export function MealPlanTab({
         <div className="glass-card rounded-3xl p-4 space-y-3 border border-emerald-100">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                Gợi ý tự động • {instantSuggestion.ageGroupLabel}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${instantSuggestion.bmiBadgeClass}`}>
+                  {instantSuggestion.bmiStatusLabel}
+                </span>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                  {instantSuggestion.ageGroupLabel}
+                </span>
+              </div>
               <h2 className="text-sm font-extrabold text-slate-800 mt-1">
-                Thực đơn chuẩn theo Tuổi, Chiều cao & Cân nặng
+                Thực đơn chuẩn cho {profile.name || 'thành viên'}
               </h2>
             </div>
           </div>
