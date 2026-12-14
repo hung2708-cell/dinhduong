@@ -1,0 +1,248 @@
+import { useMemo, useState } from 'react';
+import { BiometricLockScreen } from './components/BiometricLockScreen';
+import { BottomNav, type TabKey } from './components/BottomNav';
+import { FoodScannerModal } from './components/FoodScannerModal';
+import { HomeTab } from './components/HomeTab';
+import { MealPlanTab } from './components/MealPlanTab';
+import { MemberSwitcherBar } from './components/MemberSwitcherBar';
+import { OnboardingModal } from './components/OnboardingModal';
+import { OwnerAuthModal } from './components/OwnerAuthModal';
+import { ProfileTab } from './components/ProfileTab';
+import { StatsTab } from './components/StatsTab';
+import { useAppState } from './hooks/useAppState';
+import { useWeather } from './hooks/useWeather';
+import { convertSolarToLunar } from './utils/lunarCalendar';
+
+export function App() {
+  const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const [scannerOpen, setScannerOpen] = useState(false);
+
+  const weather = useWeather();
+
+  const {
+    ownerAccount,
+    loginLocalOwner,
+    registerLocalOwner,
+    loginQuickDemoOwner,
+    logoutOwner,
+    members,
+    activeMemberId,
+    selectMember,
+    addMember,
+    deleteMember,
+    profile,
+    metrics,
+    dailyLogs,
+    todayISO,
+    selectedDate,
+    setSelectedDate,
+    selectedLog,
+    weightHistory,
+    waterReminder,
+    setWaterReminder,
+    fastingState,
+    updateFastingState,
+    cycleData,
+    cycleStatus,
+    updateCycleData,
+    customFoods,
+    addCustomFood,
+    deleteCustomFood,
+    settings,
+    firebaseAuth,
+    firebaseUser,
+    firebaseError,
+    isCloudConnected,
+    updateProfile,
+    addFoodEntry,
+    updateFoodEntry,
+    deleteFoodEntry,
+    copyMealsToToday,
+    addWater,
+    addExerciseEntry,
+    deleteExerciseEntry,
+    biometricLock,
+    setBiometricLock,
+    recordWeight,
+    pushLocalDataToCloud,
+  } = useAppState();
+
+  const [isBiometricUnlocked, setIsBiometricUnlocked] = useState(
+    () => !biometricLock.enabled
+  );
+
+  const todayLunarInfo = useMemo(() => convertSolarToLunar(todayISO), [todayISO]);
+
+  if (biometricLock.enabled && !isBiometricUnlocked) {
+    return (
+      <BiometricLockScreen
+        settings={biometricLock}
+        onUnlock={() => setIsBiometricUnlocked(true)}
+      />
+    );
+  }
+
+  if (!ownerAccount) {
+    return (
+      <OwnerAuthModal
+        firebaseAuth={firebaseAuth}
+        onLoginLocal={loginLocalOwner}
+        onRegisterLocal={registerLocalOwner}
+        onQuickDemo={loginQuickDemoOwner}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex justify-center">
+      {/* Mobile-first responsive shell */}
+      <main className="w-full max-w-lg px-4 pt-3">
+        {/* Top App Brand Header */}
+        <header className="flex items-center justify-between gap-2 mb-3 px-1">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.png"
+              alt="Quản lý dinh dưỡng"
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (!img.dataset.fallback) {
+                  img.dataset.fallback = '1';
+                  img.src = '/icon.svg';
+                }
+              }}
+              className="h-9 w-9 rounded-2xl object-cover shadow-sm border border-white/80 bg-white"
+            />
+            <span className="text-lg font-extrabold tracking-tight text-slate-800">
+              Quản lý dinh dưỡng
+            </span>
+          </div>
+          <span
+            className={`rounded-full px-2.5 py-1 text-[10px] font-bold border ${
+              isCloudConnected
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-white/80 text-slate-500 border-slate-200'
+            }`}
+          >
+            {isCloudConnected ? '☁️ Cloud' : '📱 Offline'}
+          </span>
+        </header>
+
+        <MemberSwitcherBar
+          ownerAccount={ownerAccount}
+          members={members}
+          activeMemberId={activeMemberId}
+          onSelectMember={selectMember}
+          onAddMember={addMember}
+          onLogout={logoutOwner}
+        />
+
+        {activeTab === 'home' && (
+          <HomeTab
+            profile={profile}
+            metrics={metrics}
+            todayISO={todayISO}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            selectedLog={selectedLog}
+            apiKey={settings.geminiApiKey}
+            waterReminder={waterReminder}
+            onUpdateWaterReminder={setWaterReminder}
+            fastingState={fastingState}
+            onUpdateFasting={updateFastingState}
+            cycleData={cycleData}
+            cycleStatus={cycleStatus}
+            onUpdateCycle={updateCycleData}
+            weather={weather}
+            customFoods={customFoods}
+            onSaveCustomFood={addCustomFood}
+            onDeleteCustomFood={deleteCustomFood}
+            onAddWater={(delta) => addWater(delta)}
+            onAddExercise={(entry) => addExerciseEntry(entry)}
+            onDeleteExercise={(id) => deleteExerciseEntry(id)}
+            onAddFood={(entry) => addFoodEntry(entry)}
+            onUpdateFood={(id, patch) => updateFoodEntry(id, patch)}
+            onDeleteFood={(id) => deleteFoodEntry(id)}
+            onCopyMealsToToday={copyMealsToToday}
+            onOpenScanner={() => setScannerOpen(true)}
+          />
+        )}
+
+        {activeTab === 'meal-plan' && (
+          <MealPlanTab
+            apiKey={settings.geminiApiKey}
+            profile={profile}
+            metrics={metrics}
+            lunarInfo={todayLunarInfo}
+            weather={weather}
+            cycleStatus={cycleStatus}
+            onAddFood={(entry) => addFoodEntry(entry, todayISO)}
+          />
+        )}
+
+        {activeTab === 'stats' && (
+          <StatsTab
+            profile={profile}
+            metrics={metrics}
+            dailyLogs={dailyLogs}
+            weightHistory={weightHistory}
+            onRecordWeight={(w) => recordWeight(w)}
+          />
+        )}
+
+        {activeTab === 'profile' && (
+          <ProfileTab
+            ownerAccount={ownerAccount}
+            members={members}
+            activeMemberId={activeMemberId}
+            onSelectMember={selectMember}
+            onDeleteMember={deleteMember}
+            onLogoutOwner={logoutOwner}
+            profile={profile}
+            metrics={metrics}
+            cycleData={cycleData}
+            cycleStatus={cycleStatus}
+            onUpdateCycle={updateCycleData}
+            biometricLock={biometricLock}
+            onUpdateBiometricLock={(next) => {
+              setBiometricLock(next);
+              if (next.enabled) setIsBiometricUnlocked(true);
+            }}
+            firebaseAuth={firebaseAuth}
+            firebaseUser={firebaseUser}
+            firebaseError={firebaseError}
+            isCloudConnected={isCloudConnected}
+            onUpdateProfile={updateProfile}
+            onPushLocalToCloud={pushLocalDataToCloud}
+          />
+        )}
+      </main>
+
+      <BottomNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onOpenScanner={() => setScannerOpen(true)}
+      />
+
+      <FoodScannerModal
+        isOpen={scannerOpen}
+        apiKey={settings.geminiApiKey}
+        profile={profile}
+        metrics={metrics}
+        cycleStatus={cycleStatus}
+        onClose={() => setScannerOpen(false)}
+        onSaveFood={(entry) => addFoodEntry(entry, selectedDate)}
+      />
+
+      {!profile.onboardingCompleted && (
+        <OnboardingModal
+          profile={profile}
+          metrics={metrics}
+          onUpdateProfile={updateProfile}
+          onComplete={() => updateProfile({ ...profile, onboardingCompleted: true })}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
