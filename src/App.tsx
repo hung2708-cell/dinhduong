@@ -41,8 +41,6 @@ export function App() {
   const {
     ownerAccount,
     loginLocalOwner,
-    registerLocalOwner,
-    loginQuickDemoOwner,
     logoutOwner,
     members,
     activeMemberId,
@@ -120,8 +118,6 @@ export function App() {
       <OwnerAuthModal
         firebaseAuth={firebaseAuth}
         onLoginLocal={loginLocalOwner}
-        onRegisterLocal={registerLocalOwner}
-        onQuickDemo={loginQuickDemoOwner}
       />
     );
   }

@@ -47,7 +47,6 @@ import {
   loginWithEmail,
   loginWithGoogle,
   logoutFirebase,
-  registerWithEmail,
 } from '../services/firebaseService';
 import { isWebAuthnSupported, registerPlatformBiometric } from '../utils/webauthn';
 import {
@@ -106,7 +105,6 @@ export function ProfileTab({
   // Firebase Auth form state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -220,13 +218,8 @@ export function ProfileTab({
     setAuthMessage(null);
     localStorage.removeItem('nutrimint_logged_out_v1');
     try {
-      if (authMode === 'login') {
-        await loginWithEmail(firebaseAuth, email, password);
-        setAuthMessage('Đăng nhập thành công! Đang đồng bộ dữ liệu...');
-      } else {
-        await registerWithEmail(firebaseAuth, email, password);
-        setAuthMessage('Tạo tài khoản thành công!');
-      }
+      await loginWithEmail(firebaseAuth, email, password);
+      setAuthMessage('Đăng nhập thành công! Đang đồng bộ dữ liệu...');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Lỗi xác thực Firebase');
     } finally {
@@ -1063,35 +1056,12 @@ export function ProfileTab({
               </button>
 
               <form onSubmit={handleEmailAuth} className="space-y-3 pt-2 border-t border-slate-100">
-                <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('login')}
-                    className={`rounded-xl py-1.5 text-xs font-bold ${
-                      authMode === 'login' ? 'bg-white text-emerald-600 shadow-2xs' : 'text-slate-500'
-                    }`}
-                  >
-                    Đăng nhập Email
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('register')}
-                    className={`rounded-xl py-1.5 text-xs font-bold ${
-                      authMode === 'register'
-                        ? 'bg-white text-emerald-600 shadow-2xs'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    Đăng ký
-                  </button>
-                </div>
-
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email"
+                  placeholder="Email đã liên kết"
                   className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
                 />
                 <input
@@ -1100,7 +1070,7 @@ export function ProfileTab({
                   minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mật khẩu (tối thiểu 6 ký tự)"
+                  placeholder="Mật khẩu"
                   className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
                 />
 
@@ -1110,7 +1080,7 @@ export function ProfileTab({
                   className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
                   <LogIn className="h-4 w-4" />
-                  {authMode === 'login' ? 'Đăng nhập bằng Email' : 'Tạo tài khoản'}
+                  Đăng nhập bằng Email
                 </button>
               </form>
             </div>
