@@ -39,6 +39,7 @@ export function OwnerAuthModal({
     if (!firebaseAuth) return;
     setBusy(true);
     setError(null);
+    localStorage.removeItem('nutrimint_logged_out_v1');
     try {
       await loginWithGoogle(firebaseAuth);
     } catch (err) {

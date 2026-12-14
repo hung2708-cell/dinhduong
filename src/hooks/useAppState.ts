@@ -50,6 +50,7 @@ const KEYS = {
   MEMBERS: 'nutrimint_members_v1',
   ACTIVE_MEMBER_ID: 'nutrimint_active_member_id_v1',
   BIOMETRIC_LOCK: 'nutrimint_biometric_lock_v1',
+  LOGGED_OUT_FLAG: 'nutrimint_logged_out_v1',
 };
 
 const AVATAR_COLORS = [
@@ -251,6 +252,12 @@ export function useAppState() {
         if (auth) {
           unsubAuth = subscribeAuth(auth, (user) => {
             if (!cancelled) {
+              if (user && localStorage.getItem(KEYS.LOGGED_OUT_FLAG) === '1') {
+                logoutFirebase(auth).catch(console.error);
+                setFirebaseUser(null);
+                setOwnerAccount(null);
+                return;
+              }
               setFirebaseUser(user);
               if (user) {
                 const displayName = user.displayName || user.email?.split('@')[0] || 'Chính chủ';
@@ -343,6 +350,7 @@ export function useAppState() {
       if (registeredOwners.some((o) => o.email.toLowerCase() === cleanEmail)) {
         return { ok: false, error: 'Email này đã được đăng ký tài khoản Chính chủ.' };
       }
+      localStorage.removeItem(KEYS.LOGGED_OUT_FLAG);
       const account: OwnerAccount = {
         id: `local-${Date.now()}`,
         name: name.trim() || 'Chính chủ',
@@ -372,6 +380,7 @@ export function useAppState() {
       if (!found) {
         return { ok: false, error: 'Email hoặc mật khẩu không đúng.' };
       }
+      localStorage.removeItem(KEYS.LOGGED_OUT_FLAG);
       setOwnerAccount(found);
       return { ok: true };
     },
@@ -379,6 +388,7 @@ export function useAppState() {
   );
 
   const loginQuickDemoOwner = useCallback(() => {
+    localStorage.removeItem(KEYS.LOGGED_OUT_FLAG);
     const demo: OwnerAccount = {
       id: 'owner-demo',
       name: members[0]?.name || 'Chính chủ',
@@ -389,11 +399,14 @@ export function useAppState() {
   }, [members]);
 
   const logoutOwner = useCallback(async () => {
-    if (firebaseAuth && firebaseUser) {
-      await logoutFirebase(firebaseAuth);
-    }
+    localStorage.setItem(KEYS.LOGGED_OUT_FLAG, '1');
+    localStorage.removeItem(KEYS.OWNER_ACCOUNT);
     setOwnerAccount(null);
-  }, [firebaseAuth, firebaseUser]);
+    setFirebaseUser(null);
+    if (firebaseAuth) {
+      await logoutFirebase(firebaseAuth).catch(console.error);
+    }
+  }, [firebaseAuth]);
 
   // Helper to update active member and sync to cloud
   const updateActiveMember = useCallback(

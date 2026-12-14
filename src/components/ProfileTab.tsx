@@ -161,6 +161,7 @@ export function ProfileTab({
     setAuthBusy(true);
     setAuthError(null);
     setAuthMessage(null);
+    localStorage.removeItem('nutrimint_logged_out_v1');
     try {
       if (authMode === 'login') {
         await loginWithEmail(firebaseAuth, email, password);
@@ -180,6 +181,7 @@ export function ProfileTab({
     if (!firebaseAuth) return;
     setAuthBusy(true);
     setAuthError(null);
+    localStorage.removeItem('nutrimint_logged_out_v1');
     try {
       await loginWithGoogle(firebaseAuth);
       setAuthMessage('Đăng nhập Google thành công!');
