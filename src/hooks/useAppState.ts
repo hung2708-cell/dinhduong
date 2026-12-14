@@ -15,6 +15,7 @@ import type {
   OwnerAccount,
   TrackedMember,
   UserProfile,
+  WatchHealthData,
   WaterReminderSettings,
   WeightRecord,
 } from '../types/nutrition';
@@ -739,6 +740,16 @@ export function useAppState() {
     [selectedDate, upsertDailyLog]
   );
 
+  const updateWatchData = useCallback(
+    (watchData: WatchHealthData, date = selectedDate) => {
+      upsertDailyLog(date, (log) => ({
+        ...log,
+        watchData,
+      }));
+    },
+    [selectedDate, upsertDailyLog]
+  );
+
   const recordWeight = useCallback(
     (weightKg: number, date = todayISO) => {
       const cleanWeight = Number(weightKg.toFixed(1));
@@ -831,6 +842,7 @@ export function useAppState() {
     addWater,
     addExerciseEntry,
     deleteExerciseEntry,
+    updateWatchData,
     biometricLock,
     setBiometricLock,
     recordWeight,

@@ -17,6 +17,7 @@ import {
   UserCheck,
   Users,
   Utensils,
+  Watch,
 } from 'lucide-react';
 import type {
   ActivityLevel,
@@ -30,6 +31,7 @@ import type {
   OwnerAccount,
   TrackedMember,
   UserProfile,
+  WatchHealthData,
 } from '../types/nutrition';
 import {
   ACTIVITY_LABELS,
@@ -48,6 +50,11 @@ import {
   registerWithEmail,
 } from '../services/firebaseService';
 import { isWebAuthnSupported, registerPlatformBiometric } from '../utils/webauthn';
+import {
+  fetchGoogleFitDailySummary,
+  getDefaultGoogleClientId,
+  requestGoogleFitToken,
+} from '../services/googleFitService';
 
 interface ProfileTabProps {
   ownerAccount: OwnerAccount;
@@ -69,6 +76,7 @@ interface ProfileTabProps {
   isCloudConnected: boolean;
   onUpdateProfile: (next: UserProfile) => void;
   onAddFood: (entry: Omit<FoodEntry, 'id' | 'createdAt'>) => void;
+  onSaveWatchData: (data: WatchHealthData) => void;
   onPushLocalToCloud: () => Promise<void>;
 }
 
@@ -92,6 +100,7 @@ export function ProfileTab({
   isCloudConnected,
   onUpdateProfile,
   onAddFood,
+  onSaveWatchData,
   onPushLocalToCloud,
 }: ProfileTabProps) {
   // Firebase Auth form state
@@ -106,6 +115,39 @@ export function ProfileTab({
   const [bioMsg, setBioMsg] = useState<string | null>(null);
   const [bioErr, setBioErr] = useState<string | null>(null);
   const [bioBusy, setBioBusy] = useState(false);
+
+  // Google Fit device connection state
+  const [fitClientId, setFitClientId] = useState(getDefaultGoogleClientId);
+  const [fitBusy, setFitBusy] = useState(false);
+  const [fitMsg, setFitMsg] = useState<string | null>(null);
+  const [fitErr, setFitErr] = useState<string | null>(null);
+
+  const handleConnectGoogleFit = async () => {
+    setFitErr(null);
+    setFitMsg(null);
+    if (fitClientId.trim()) {
+      localStorage.setItem('nutrimint_google_fit_client_id', fitClientId.trim());
+    }
+    setFitBusy(true);
+    try {
+      const token = await requestGoogleFitToken(fitClientId);
+      const summary = await fetchGoogleFitDailySummary(token, getTodayISO());
+      onSaveWatchData({
+        steps: summary.steps,
+        activeCalories: summary.activeCalories,
+        distanceKm: summary.distanceKm,
+        source: 'google-fit',
+        updatedAt: Date.now(),
+      });
+      setFitMsg(
+        `Đã đồng bộ Google Fit hôm nay: ${summary.steps.toLocaleString('vi-VN')} bước • ${summary.activeCalories} kcal • ${summary.distanceKm} km!`
+      );
+    } catch (err) {
+      setFitErr(err instanceof Error ? err.message : 'Không thể kết nối Google Fit.');
+    } finally {
+      setFitBusy(false);
+    }
+  };
   const [addedMealsMap, setAddedMealsMap] = useState<Record<string, boolean>>({});
 
   const instantPlan = generateInstantMealSuggestions(profile, metrics, { cycleStatus });
@@ -899,6 +941,53 @@ export function ProfileTab({
         )}
         {bioMsg && (
           <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{bioMsg}</p>
+        )}
+      </div>
+
+      {/* Connected Devices (Google Fit API) */}
+      <div className="glass-card rounded-3xl p-5 space-y-3.5">
+        <div className="flex items-center gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-600">
+            <Watch className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-slate-800">
+              Kết nối thiết bị (Google Fit)
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Đồng bộ tự động bước chân & calo từ Android / Đồng hồ liên kết Google Fit
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            Google OAuth Client ID (Web)
+          </label>
+          <input
+            type="text"
+            value={fitClientId}
+            onChange={(e) => setFitClientId(e.target.value)}
+            placeholder="884472396739-xxx.apps.googleusercontent.com"
+            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-sky-500"
+          />
+        </div>
+
+        <button
+          type="button"
+          disabled={fitBusy}
+          onClick={handleConnectGoogleFit}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-500 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60 transition"
+        >
+          <RefreshCw className={`h-4 w-4 ${fitBusy ? 'animate-spin' : ''}`} />
+          {fitBusy ? 'Đang đồng bộ Google Fit...' : 'Kết nối & Đồng bộ Google Fit'}
+        </button>
+
+        {fitErr && (
+          <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600">{fitErr}</p>
+        )}
+        {fitMsg && (
+          <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{fitMsg}</p>
         )}
       </div>
 

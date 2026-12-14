@@ -62,10 +62,20 @@ export interface ExerciseEntry {
   createdAt: number;
 }
 
+export interface WatchHealthData {
+  steps: number;
+  activeCalories: number;
+  distanceKm: number;
+  heartRateAvg?: number;
+  source: 'google-fit' | 'ai-screenshot' | 'manual';
+  updatedAt: number;
+}
+
 export interface DailyLog {
   date: string; // YYYY-MM-DD
   meals: FoodEntry[];
   exercises?: ExerciseEntry[];
+  watchData?: WatchHealthData;
   waterMl: number;
 }
 

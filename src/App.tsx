@@ -85,6 +85,7 @@ export function App() {
     addWater,
     addExerciseEntry,
     deleteExerciseEntry,
+    updateWatchData,
     biometricLock,
     setBiometricLock,
     recordWeight,
@@ -227,6 +228,7 @@ export function App() {
             onSaveCustomFood={addCustomFood}
             onDeleteCustomFood={deleteCustomFood}
             onAddWater={(delta) => addWater(delta)}
+            onSaveWatchData={(data) => updateWatchData(data)}
             onAddExercise={(entry) => addExerciseEntry(entry)}
             onDeleteExercise={(id) => deleteExerciseEntry(id)}
             onAddFood={(entry) => addFoodEntry(entry)}
@@ -288,6 +290,7 @@ export function App() {
             isCloudConnected={isCloudConnected}
             onUpdateProfile={updateProfile}
             onAddFood={(entry) => addFoodEntry(entry, todayISO)}
+            onSaveWatchData={(data) => updateWatchData(data, todayISO)}
             onPushLocalToCloud={pushLocalDataToCloud}
           />
         )}

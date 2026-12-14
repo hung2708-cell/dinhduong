@@ -26,6 +26,7 @@ import type {
   FoodEntry,
   MealType,
   UserProfile,
+  WatchHealthData,
   WaterReminderSettings,
 } from '../types/nutrition';
 import {
@@ -43,6 +44,7 @@ import { WeatherWidget } from './WeatherWidget';
 import { CycleWidget } from './CycleWidget';
 import { LunarCalendarModal } from './LunarCalendarModal';
 import { SmartNutritionAdvisor } from './SmartNutritionAdvisor';
+import { WatchHealthWidget } from './WatchHealthWidget';
 
 interface HomeTabProps {
   profile: UserProfile;
@@ -74,6 +76,7 @@ interface HomeTabProps {
   onSaveCustomFood: (food: Omit<CustomFood, 'id' | 'createdAt'>) => CustomFood;
   onDeleteCustomFood: (id: string) => void;
   onAddWater: (deltaMl: number) => void;
+  onSaveWatchData: (data: WatchHealthData) => void;
   onAddExercise: (entry: Omit<ExerciseEntry, 'id' | 'createdAt'>) => void;
   onDeleteExercise: (id: string) => void;
   onAddFood: (entry: Omit<FoodEntry, 'id' | 'createdAt'>) => void;
@@ -108,6 +111,7 @@ export function HomeTab({
   onSaveCustomFood,
   onDeleteCustomFood,
   onAddWater,
+  onSaveWatchData,
   onAddExercise,
   onDeleteExercise,
   onAddFood,
@@ -149,7 +153,9 @@ export function HomeTab({
   );
 
   const exercises = selectedLog.exercises || [];
-  const burnedCalories = exercises.reduce((sum, ex) => sum + ex.caloriesBurned, 0);
+  const exercisesBurned = exercises.reduce((sum, ex) => sum + ex.caloriesBurned, 0);
+  const watchActiveCalories = selectedLog.watchData?.activeCalories || 0;
+  const burnedCalories = exercisesBurned + watchActiveCalories;
   const effectiveTargetCalories = metrics.targetCalories + burnedCalories;
 
   const calPercent = Math.min(100, Math.round((totals.calories / effectiveTargetCalories) * 100));
@@ -659,6 +665,18 @@ export function HomeTab({
           )}
         </div>
       </div>
+
+      {/* Watch & Phone Health Steps Widget */}
+      <WatchHealthWidget
+        apiKey={apiKey}
+        watchData={selectedLog.watchData}
+        onSaveWatchData={(data) => {
+          onSaveWatchData(data);
+          showToast(
+            `Đã cập nhật ${data.steps.toLocaleString('vi-VN')} bước (+${data.activeCalories} kcal vận động)!`
+          );
+        }}
+      />
 
       {/* Daily Meal Log (4 groups) */}
       <div className="space-y-3">

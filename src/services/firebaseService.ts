@@ -242,10 +242,11 @@ export async function saveMemberDayCloud(
     { totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0 }
   );
 
-  const burnedCalories = (log.exercises || []).reduce(
+  const exercisesBurned = (log.exercises || []).reduce(
     (sum, ex) => sum + ex.caloriesBurned,
     0
   );
+  const burnedCalories = exercisesBurned + (log.watchData?.activeCalories || 0);
 
   await setDoc(
     doc(db, 'users', uid, 'members', memberId, 'days', log.date),

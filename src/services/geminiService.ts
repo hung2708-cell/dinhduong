@@ -570,3 +570,68 @@ CHỈ TRẢ VỀ DUY NHẤT 1 MẢNG JSON hợp lệ:
       : 'yellow') as FoodColorTag,
   }));
 }
+
+export interface WatchScreenshotResult {
+  steps: number;
+  activeCalories: number;
+  distanceKm: number;
+  heartRateAvg?: number;
+}
+
+export async function analyzeWatchScreenshot(
+  base64Image: string,
+  mimeType: string,
+  apiKey: string
+): Promise<WatchScreenshotResult> {
+  if (!apiKey.trim()) {
+    throw new Error('Chưa cấu hình Gemini API Key.');
+  }
+
+  const prompt = `Bạn là trợ lý trích xuất dữ liệu sức khỏe từ ảnh chụp màn hình ứng dụng đồng hồ/điện thoại (Apple Health, Mi Fitness, Zepp Life, Huawei Health, Garmin, Samsung Health...).
+Hãy đọc chính xác các con số trên ảnh và CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON hợp lệ:
+{
+  "steps": 6540,
+  "activeCalories": 280,
+  "distanceKm": 4.8,
+  "heartRateAvg": 76
+}
+Lưu ý:
+- steps: tổng số bước chân (số nguyên, 0 nếu không thấy).
+- activeCalories: lượng calo vận động/đốt cháy (kcal, số nguyên, 0 nếu không thấy).
+- distanceKm: quãng đường đi được tính bằng km (số thập phân, 0 nếu không thấy).
+- heartRateAvg: nhịp tim trung bình/hiện tại (bpm, số nguyên hoặc null nếu không có trên ảnh).`;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await callGeminiAPI(apiKey, {
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          {
+            inlineData: {
+              mimeType,
+              data: base64Image,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+  });
+
+  const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  if (!rawText) {
+    throw new Error('AI không đọc được dữ liệu từ ảnh chụp màn hình.');
+  }
+
+  const parsed = JSON.parse(extractJsonText(rawText)) as Partial<WatchScreenshotResult>;
+  return {
+    steps: Math.max(0, Math.round(Number(parsed.steps) || 0)),
+    activeCalories: Math.max(0, Math.round(Number(parsed.activeCalories) || 0)),
+    distanceKm: Math.max(0, Number((Number(parsed.distanceKm) || 0).toFixed(2))),
+    heartRateAvg:
+      parsed.heartRateAvg && Number(parsed.heartRateAvg) > 0
+        ? Math.round(Number(parsed.heartRateAvg))
+        : undefined,
+  };
+}
