@@ -11,8 +11,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifestFilename: 'manifest.json',
-      includeAssets: ['logo.png', 'icon.svg', 'fonts/Roboto-Regular.ttf'],
+      includeAssets: ['logo.png', 'logo-192.png', 'icon.svg', 'fonts/Roboto-Regular.ttf'],
       manifest: {
+        id: '/',
         name: 'Quản lý dinh dưỡng',
         short_name: 'Quản lý dinh dưỡng',
         description:
@@ -21,20 +22,27 @@ export default defineConfig({
         background_color: '#FDFBF7',
         display: 'standalone',
         orientation: 'portrait',
+        scope: '/',
         start_url: '/',
         lang: 'vi',
         icons: [
           {
-            src: '/logo.png',
+            src: '/logo-192.png',
             sizes: '192x192',
             type: 'image/png',
-            purpose: 'any maskable',
+            purpose: 'any',
           },
           {
             src: '/logo.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable',
+            purpose: 'any',
+          },
+          {
+            src: '/logo.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
           },
         ],
       },
