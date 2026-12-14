@@ -24,11 +24,14 @@ function loadGoogleIdentityScript(): Promise<void> {
   return gsiLoadedPromise;
 }
 
+const DEFAULT_GOOGLE_FIT_CLIENT_ID =
+  '884472396739-nu4alf1ckv1d20ekk11lf0cu67jbg2l9.apps.googleusercontent.com';
+
 export function getDefaultGoogleClientId(): string {
   return (
     (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ||
     localStorage.getItem('nutrimint_google_fit_client_id') ||
-    ''
+    DEFAULT_GOOGLE_FIT_CLIENT_ID
   );
 }
 
