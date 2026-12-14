@@ -342,7 +342,10 @@ export function useAppState() {
     };
   }, [firebaseDb, firebaseUser]);
 
-  const metrics = useMemo(() => calculateBodyMetrics(profile), [profile]);
+  const metrics = useMemo(
+    () => calculateBodyMetrics(profile, selectedDate),
+    [profile, selectedDate]
+  );
 
   const todayLog: DailyLog = useMemo(() => {
     return (

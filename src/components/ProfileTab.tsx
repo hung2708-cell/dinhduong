@@ -748,6 +748,39 @@ export function ProfileTab({
             })}
           </div>
         </div>
+
+        {/* Calorie Banking (Weekend Calorie Bank) */}
+        <div className="rounded-2xl bg-amber-50/75 border border-amber-200 p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-amber-900">
+              🏦 Dồn Calo ăn thoải mái cuối tuần
+            </p>
+            <p className="text-[10px] text-amber-800 mt-0.5">
+              Giảm 10% Calo từ Thứ 2–Thứ 6 để cộng dồn cho Thứ 7 & Chủ nhật (+25%/ngày).
+            </p>
+            {profile.calorieBanking && metrics.calorieBankingDelta !== 0 && (
+              <p className="text-[10px] font-bold text-emerald-700 mt-1">
+                Hôm nay:{' '}
+                {metrics.calorieBankingDelta < 0
+                  ? `${metrics.calorieBankingDelta} kcal (đang tiết kiệm)`
+                  : `+${metrics.calorieBankingDelta} kcal (quỹ cuối tuần)`}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => handleFieldChange('calorieBanking', !profile.calorieBanking)}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+              profile.calorieBanking ? 'bg-amber-500' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                profile.calorieBanking ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
       </div>
 
       {/* Menstrual Cycle Settings (Female only) */}

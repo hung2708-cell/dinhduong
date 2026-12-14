@@ -267,6 +267,7 @@ export function generateInstantMealSuggestions(
       protein,
       carbs,
       fat,
+      colorTag: tpl.mealType === 'snack' && profile.goal === 'gain' ? 'yellow' : 'green',
       note: tpl.note,
     };
   });

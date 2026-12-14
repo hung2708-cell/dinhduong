@@ -128,6 +128,7 @@ export function MealPlanTab({
       protein: item.protein,
       carbs: item.carbs,
       fat: item.fat,
+      colorTag: item.colorTag,
     });
     setAddedIndices((prev) => ({ ...prev, [idx]: true }));
   };
@@ -370,7 +371,20 @@ export function MealPlanTab({
                     <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-600">
                       {item.mealLabel}
                     </span>
-                    <h3 className="text-base font-extrabold text-slate-800">{item.foodName}</h3>
+                    <div className="flex items-center gap-1.5">
+                      {item.colorTag && (
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                            item.colorTag === 'green'
+                              ? 'bg-emerald-500'
+                              : item.colorTag === 'red'
+                              ? 'bg-rose-500'
+                              : 'bg-amber-400'
+                          }`}
+                        />
+                      )}
+                      <h3 className="text-base font-extrabold text-slate-800">{item.foodName}</h3>
+                    </div>
                   </div>
                   <span className="rounded-2xl bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-700 shrink-0">
                     {item.calories} kcal

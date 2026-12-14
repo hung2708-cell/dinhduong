@@ -11,6 +11,7 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { OwnerAuthModal } from './components/OwnerAuthModal';
 import { ProfileTab } from './components/ProfileTab';
 import { StatsTab } from './components/StatsTab';
+import { VoiceFoodModal } from './components/VoiceFoodModal';
 import { useAppState } from './hooks/useAppState';
 import { useCalendarReminders } from './hooks/useCalendarReminders';
 import { usePullToRefresh } from './hooks/usePullToRefresh';
@@ -32,6 +33,7 @@ export function App() {
   };
 
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
 
   const weather = useWeather();
   const { pullDistance, isRefreshing, isReadyToRelease } = usePullToRefresh();
@@ -295,6 +297,16 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         onOpenScanner={() => setScannerOpen(true)}
+        onOpenVoiceLogger={() => setVoiceOpen(true)}
+      />
+
+      <VoiceFoodModal
+        isOpen={voiceOpen}
+        apiKey={settings.geminiApiKey}
+        onClose={() => setVoiceOpen(false)}
+        onSaveFoods={(entries) => {
+          entries.forEach((entry) => addFoodEntry(entry, selectedDate));
+        }}
       />
 
       <FoodScannerModal

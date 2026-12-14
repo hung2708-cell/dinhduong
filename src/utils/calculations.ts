@@ -103,9 +103,12 @@ export function getEffectiveAge(profile: UserProfile): number {
 }
 
 /**
- * Calculate all body metrics using Mifflin-St Jeor and user goals
+ * Calculate all body metrics using Mifflin-St Jeor, user goals, and optional Calorie Banking
  */
-export function calculateBodyMetrics(profile: UserProfile): BodyMetrics {
+export function calculateBodyMetrics(
+  profile: UserProfile,
+  dateISO?: string
+): BodyMetrics {
   const weight = Math.max(profile.weightKg || 60, 25);
   const height = Math.max(profile.heightCm || 165, 100);
   const age = getEffectiveAge(profile);
@@ -119,9 +122,26 @@ export function calculateBodyMetrics(profile: UserProfile): BodyMetrics {
   const multiplier = ACTIVITY_MULTIPLIERS[profile.activityLevel] ?? 1.375;
   const tdee = Math.round(bmr * multiplier);
 
-  let targetCalories = tdee;
-  if (profile.goal === 'lose') targetCalories = Math.max(1200, tdee - 400);
-  if (profile.goal === 'gain') targetCalories = tdee + 300;
+  let baseTargetCalories = tdee;
+  if (profile.goal === 'lose') baseTargetCalories = Math.max(1200, tdee - 400);
+  if (profile.goal === 'gain') baseTargetCalories = tdee + 300;
+
+  let targetCalories = baseTargetCalories;
+  let calorieBankingDelta = 0;
+
+  if (profile.calorieBanking) {
+    const refDate = dateISO ? new Date(`${dateISO}T00:00:00`) : new Date();
+    const dayOfWeek = refDate.getDay(); // 0=Sun, 6=Sat, 1..5=Mon..Fri
+    const weekdaySavings = Math.round(baseTargetCalories * 0.1);
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
+      // Split 5 weekdays of savings equally across Sat & Sun (+25% each)
+      calorieBankingDelta = Math.round((weekdaySavings * 5) / 2);
+      targetCalories = baseTargetCalories + calorieBankingDelta;
+    } else {
+      calorieBankingDelta = -weekdaySavings;
+      targetCalories = Math.max(1100, baseTargetCalories - weekdaySavings);
+    }
+  }
 
   // Macro split: Protein 30% (4 kcal/g), Carbs 40% (4 kcal/g), Fat 30% (9 kcal/g)
   const targetProtein = Math.round((targetCalories * 0.3) / 4);
@@ -135,7 +155,9 @@ export function calculateBodyMetrics(profile: UserProfile): BodyMetrics {
     ...bmiInfo,
     bmr,
     tdee,
+    baseTargetCalories,
     targetCalories,
+    calorieBankingDelta,
     targetProtein,
     targetCarbs,
     targetFat,

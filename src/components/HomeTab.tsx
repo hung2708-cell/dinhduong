@@ -471,6 +471,14 @@ export function HomeTab({
               >
                 {Math.abs(remainingCal)} kcal
               </p>
+              {profile.calorieBanking && metrics.calorieBankingDelta !== 0 && (
+                <p className="text-[10px] font-semibold text-amber-700 mt-0.5">
+                  🏦{' '}
+                  {metrics.calorieBankingDelta < 0
+                    ? `Tiết kiệm ${Math.abs(metrics.calorieBankingDelta)} kcal cho cuối tuần`
+                    : `Quỹ cuối tuần +${metrics.calorieBankingDelta} kcal`}
+                </p>
+              )}
             </div>
 
             {macroBars.map((m) => {
@@ -765,9 +773,29 @@ export function HomeTab({
                       className="flex items-center justify-between gap-2 rounded-2xl bg-white/85 border border-slate-100 p-3"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-slate-800">
-                          {item.foodName}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          {item.colorTag && (
+                            <span
+                              className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                                item.colorTag === 'green'
+                                  ? 'bg-emerald-500'
+                                  : item.colorTag === 'red'
+                                  ? 'bg-rose-500'
+                                  : 'bg-amber-400'
+                              }`}
+                              title={
+                                item.colorTag === 'green'
+                                  ? 'Xanh: Lành mạnh'
+                                  : item.colorTag === 'red'
+                                  ? 'Đỏ: Nhiều dầu mỡ / đường / calo cao'
+                                  : 'Vàng: Ăn vừa phải'
+                              }
+                            />
+                          )}
+                          <p className="truncate text-sm font-bold text-slate-800">
+                            {item.foodName}
+                          </p>
+                        </div>
                         <p className="text-[11px] text-slate-500">
                           {item.portion} • Đạm {item.protein}g • Carb {item.carbs}g • Béo {item.fat}g
                         </p>

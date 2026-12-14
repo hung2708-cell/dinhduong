@@ -120,6 +120,7 @@ export function FoodScannerModal({
       protein: Math.max(0, Math.round(result.protein * ratio)),
       carbs: Math.max(0, Math.round(result.carbs * ratio)),
       fat: Math.max(0, Math.round(result.fat * ratio)),
+      colorTag: result.colorTag,
     });
     handleClose();
   };
@@ -268,7 +269,27 @@ export function FoodScannerModal({
                 <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 mb-1">
                   Kết quả nhận diện AI
                 </span>
-                <h3 className="text-lg font-extrabold text-slate-800">{result.foodName}</h3>
+                <div className="flex items-center gap-2">
+                  {result.colorTag && (
+                    <span
+                      className={`h-3 w-3 rounded-full shrink-0 ${
+                        result.colorTag === 'green'
+                          ? 'bg-emerald-500'
+                          : result.colorTag === 'red'
+                          ? 'bg-rose-500'
+                          : 'bg-amber-400'
+                      }`}
+                      title={
+                        result.colorTag === 'green'
+                          ? 'Lành mạnh'
+                          : result.colorTag === 'red'
+                          ? 'Nhiều dầu mỡ/đường/calo cao'
+                          : 'Ăn vừa phải'
+                      }
+                    />
+                  )}
+                  <h3 className="text-lg font-extrabold text-slate-800">{result.foodName}</h3>
+                </div>
                 <p className="text-xs text-slate-500">Ước lượng: {result.portion}</p>
               </div>
               <button

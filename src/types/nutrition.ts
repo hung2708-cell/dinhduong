@@ -8,6 +8,8 @@ export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 export type DietMode = 'Eat Clean' | 'Low-Carb' | 'Keto' | 'Cân bằng';
 
+export type FoodColorTag = 'green' | 'yellow' | 'red';
+
 export interface UserProfile {
   name: string;
   age: number;
@@ -18,6 +20,7 @@ export interface UserProfile {
   targetWeightKg: number;
   activityLevel: ActivityLevel;
   goal: GoalType;
+  calorieBanking?: boolean; // Save 10% Mon-Fri, add to Sat-Sun
   onboardingCompleted?: boolean;
 }
 
@@ -28,7 +31,9 @@ export interface BodyMetrics {
   bmiBadgeBg: string;
   bmr: number;
   tdee: number;
+  baseTargetCalories: number;
   targetCalories: number;
+  calorieBankingDelta: number; // negative Mon-Fri, positive Sat-Sun, 0 if off
   targetProtein: number; // grams (30%)
   targetCarbs: number;   // grams (40%)
   targetFat: number;     // grams (30%)
@@ -44,6 +49,7 @@ export interface FoodEntry {
   protein: number;
   carbs: number;
   fat: number;
+  colorTag?: FoodColorTag;
   createdAt: number;
   imageThumb?: string;
 }
@@ -95,6 +101,7 @@ export interface FoodScanResult {
   protein: number;
   carbs: number;
   fat: number;
+  colorTag?: FoodColorTag;
   advice: string;
 }
 
@@ -107,6 +114,7 @@ export interface AIMealItem {
   protein: number;
   carbs: number;
   fat: number;
+  colorTag?: FoodColorTag;
   note?: string;
 }
 

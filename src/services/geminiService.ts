@@ -3,7 +3,9 @@ import type {
   BodyMetrics,
   CycleStatus,
   DietMode,
+  FoodColorTag,
   FoodScanResult,
+  MealType,
   ShoppingItem,
   UserProfile,
 } from '../types/nutrition';
@@ -140,8 +142,13 @@ CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON hợp lệ (không thêm markdown, kh�
   "protein": 28,
   "carbs": 52,
   "fat": 14,
+  "colorTag": "green",
   "advice": "Nhận xét ngắn gọn 1-2 câu bằng tiếng Việt về mức độ phù hợp với mục tiêu ${goalText} của người dùng và gợi ý nhỏ nếu cần."
-}`;
+}
+Lưu ý về colorTag (đèn giao thông dinh dưỡng):
+- "green": Món lành mạnh, ít calo, giàu chất xơ hoặc đạm nạc.
+- "yellow": Năng lượng trung bình, nên ăn lượng vừa phải.
+- "red": Nhiều đường, nhiều dầu mỡ chiên rán hoặc calo cao.`;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any = await callGeminiAPI(apiKey, {
@@ -169,6 +176,10 @@ CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON hợp lệ (không thêm markdown, kh�
   }
 
   const parsed = JSON.parse(extractJsonText(rawText)) as Partial<FoodScanResult>;
+  const validColor: FoodColorTag =
+    parsed.colorTag === 'green' || parsed.colorTag === 'yellow' || parsed.colorTag === 'red'
+      ? parsed.colorTag
+      : 'yellow';
   return {
     foodName: parsed.foodName || 'Món ăn chưa xác định',
     portion: parsed.portion || '1 phần',
@@ -176,6 +187,7 @@ CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON hợp lệ (không thêm markdown, kh�
     protein: Math.max(0, Math.round(Number(parsed.protein) || 0)),
     carbs: Math.max(0, Math.round(Number(parsed.carbs) || 0)),
     fat: Math.max(0, Math.round(Number(parsed.fat) || 0)),
+    colorTag: validColor,
     advice:
       parsed.advice ||
       'Hãy cân đối khẩu phần ăn kèm rau xanh và uống đủ nước trong ngày nhé!',
@@ -256,11 +268,12 @@ CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON hợp lệ theo đúng cấu trúc sau
       "protein": 32,
       "carbs": 45,
       "fat": 12,
+      "colorTag": "green",
       "note": "Mẹo chế biến nhanh 1 câu"
     }
   ]
 }
-Lưu ý: mealType chỉ được dùng các giá trị: "breakfast", "lunch", "dinner", "snack".`;
+Lưu ý: mealType chỉ được dùng: "breakfast", "lunch", "dinner", "snack". colorTag chỉ được dùng: "green", "yellow", "red".`;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any = await callGeminiAPI(apiKey, {
@@ -288,6 +301,9 @@ Lưu ý: mealType chỉ được dùng các giá trị: "breakfast", "lunch", "d
         protein: Math.max(0, Math.round(Number(m.protein) || 0)),
         carbs: Math.max(0, Math.round(Number(m.carbs) || 0)),
         fat: Math.max(0, Math.round(Number(m.fat) || 0)),
+        colorTag: (m.colorTag === 'green' || m.colorTag === 'yellow' || m.colorTag === 'red'
+          ? m.colorTag
+          : 'green') as FoodColorTag,
         note: m.note || '',
       }))
     : [];
@@ -489,5 +505,68 @@ Lưu ý: category chỉ được là 1 trong 3 chuỗi: "Thịt / Cá / Trứng"
       ? (item.category as ShoppingItem['category'])
       : 'Gia vị / Đồ khô',
     checked: false,
+  }));
+}
+
+export interface VoiceParsedFoodItem {
+  foodName: string;
+  portion: string;
+  mealType: MealType;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  colorTag: FoodColorTag;
+}
+
+export async function parseVoiceFoodLog(
+  apiKey: string,
+  spokenText: string,
+  defaultMealType: MealType
+): Promise<VoiceParsedFoodItem[]> {
+  if (!apiKey.trim()) {
+    throw new Error('Chưa cấu hình Gemini API Key.');
+  }
+
+  const prompt = `Bạn là chuyên gia dinh dưỡng Việt Nam. Người dùng vừa nói câu sau để ghi nhật ký ăn uống:
+"${spokenText}"
+
+Hãy tách từng món ăn riêng biệt trong câu nói, xác định bữa ăn phù hợp (nếu câu nói không nêu rõ bữa nào thì dùng "${defaultMealType}"), ước lượng khẩu phần, Calo, Đạm, Tinh bột, Béo và gắn nhãn đèn giao thông colorTag ("green": lành mạnh/ít calo/giàu xơ-đạm; "yellow": trung bình/ăn vừa phải; "red": nhiều dầu mỡ/đường/calo cao).
+
+CHỈ TRẢ VỀ DUY NHẤT 1 MẢNG JSON hợp lệ:
+[
+  {
+    "foodName": "Tên món ăn",
+    "portion": "1 bát",
+    "mealType": "lunch",
+    "calories": 200,
+    "protein": 4,
+    "carbs": 44,
+    "fat": 1,
+    "colorTag": "yellow"
+  }
+]`;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await callGeminiAPI(apiKey, {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+  });
+  const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+  const parsed = JSON.parse(extractJsonText(rawText)) as Array<Partial<VoiceParsedFoodItem>>;
+
+  return (Array.isArray(parsed) ? parsed : []).map((item) => ({
+    foodName: item.foodName || 'Món ăn',
+    portion: item.portion || '1 phần',
+    mealType: (['breakfast', 'lunch', 'dinner', 'snack'].includes(item.mealType || '')
+      ? item.mealType
+      : defaultMealType) as MealType,
+    calories: Math.max(0, Math.round(Number(item.calories) || 0)),
+    protein: Math.max(0, Math.round(Number(item.protein) || 0)),
+    carbs: Math.max(0, Math.round(Number(item.carbs) || 0)),
+    fat: Math.max(0, Math.round(Number(item.fat) || 0)),
+    colorTag: (item.colorTag === 'green' || item.colorTag === 'yellow' || item.colorTag === 'red'
+      ? item.colorTag
+      : 'yellow') as FoodColorTag,
   }));
 }
