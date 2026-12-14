@@ -10,7 +10,11 @@ import {
 } from 'lucide-react';
 import type { FoodColorTag, FoodEntry, MealType } from '../types/nutrition';
 import { MEAL_TYPE_LABELS } from '../utils/calculations';
-import { parseVoiceFoodLog, type VoiceParsedFoodItem } from '../services/geminiService';
+import {
+  parseVoiceAudioLog,
+  parseVoiceFoodLog,
+  type VoiceParsedFoodItem,
+} from '../services/geminiService';
 
 interface VoiceFoodModalProps {
   isOpen: boolean;
@@ -25,6 +29,18 @@ const COLOR_DOT: Record<FoodColorTag, { cls: string; title: string }> = {
   red: { cls: 'bg-rose-500', title: 'Đỏ: Nhiều dầu mỡ / đường / calo cao' },
 };
 
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc dữ liệu ghi âm.'));
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      resolve(dataUrl.split(',')[1] || '');
+    };
+    reader.readAsDataURL(blob);
+  });
+}
+
 export function VoiceFoodModal({
   isOpen,
   apiKey,
@@ -33,12 +49,16 @@ export function VoiceFoodModal({
 }: VoiceFoodModalProps) {
   const [transcript, setTranscript] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const [recordingMode, setRecordingMode] = useState<'speech' | 'audio' | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<VoiceParsedFoodItem[]>([]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const defaultMealType: MealType = (() => {
     const h = new Date().getHours();
@@ -50,56 +70,150 @@ export function VoiceFoodModal({
 
   if (!isOpen) return null;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const SpeechRecognitionCtor =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-  const stopListening = () => {
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // Ignore
-    }
-    setIsListening(false);
+  const stopAudioStream = () => {
+    mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+    mediaStreamRef.current = null;
   };
 
-  const startListening = () => {
+  const stopListening = () => {
+    if (recordingMode === 'speech') {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore
+      }
+    }
+    if (recordingMode === 'audio' && mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsListening(false);
+    setRecordingMode(null);
+  };
+
+  const startAudioRecordingFallback = async () => {
     setError(null);
-    if (!SpeechRecognitionCtor) {
-      setError('Trình duyệt này chưa hỗ trợ thu âm giọng nói. Bạn có thể gõ câu mô tả vào ô bên dưới.');
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError('Thiết bị không hỗ trợ ghi âm trình duyệt. Bạn có thể gõ trực tiếp vào ô bên dưới.');
       return;
     }
 
-    const recognition = new SpeechRecognitionCtor();
-    recognition.lang = 'vi-VN';
-    recognition.interimResults = true;
-    recognition.continuous = false;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : MediaRecorder.isTypeSupported('audio/mp4')
+        ? 'audio/mp4'
+        : '';
+
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        stopAudioStream();
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        });
+        if (blob.size < 500) {
+          setError('Đoạn ghi âm quá ngắn. Vui lòng bấm Micro và nói rõ hơn.');
+          return;
+        }
+        setIsParsing(true);
+        try {
+          const base64 = await blobToBase64(blob);
+          const cleanMime = (recorder.mimeType || 'audio/webm').split(';')[0];
+          const res = await parseVoiceAudioLog(apiKey, base64, cleanMime, defaultMealType);
+          if (res.transcript) setTranscript(res.transcript);
+          setItems(res.items);
+          if (res.items.length === 0) {
+            setError('AI chưa nhận diện được món ăn trong đoạn ghi âm.');
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Không thể phân tích file ghi âm.');
+        } finally {
+          setIsParsing(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setRecordingMode('audio');
+      setIsListening(true);
+    } catch {
+      stopAudioStream();
+      setError('Không có quyền truy cập Micro. Hãy cấp quyền Micro trong cài đặt trình duyệt.');
+    }
+  };
+
+  const startListening = async () => {
+    setError(null);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    recognition.onresult = (event: any) => {
-      let text = '';
-      for (let i = 0; i < event.results.length; i++) {
-        text += event.results[i][0].transcript;
-      }
-      setTranscript(text);
-    };
+    const SpeechRecognitionCtor =
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    recognition.onerror = (event: any) => {
-      setIsListening(false);
-      if (event.error !== 'no-speech' && event.error !== 'aborted') {
-        setError(`Không thể thu âm (${event.error}). Hãy thử lại hoặc gõ trực tiếp.`);
-      }
-    };
+    // Prefer MediaRecorder on iOS / browsers without SpeechRecognition
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (!SpeechRecognitionCtor || isIOS) {
+      await startAudioRecordingFallback();
+      return;
+    }
 
-    recognition.onend = () => {
-      setIsListening(false);
-    };
+    try {
+      const recognition = new SpeechRecognitionCtor();
+      recognition.lang = 'vi-VN';
+      recognition.interimResults = true;
+      recognition.continuous = true;
 
-    recognitionRef.current = recognition;
-    setIsListening(true);
-    recognition.start();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      recognition.onresult = (event: any) => {
+        let text = '';
+        for (let i = 0; i < event.results.length; i++) {
+          text += event.results[i][0].transcript;
+        }
+        setTranscript(text);
+      };
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      recognition.onerror = async (event: any) => {
+        setIsListening(false);
+        setRecordingMode(null);
+        // Auto-fallback to MediaRecorder if SpeechRecognition fails on desktop/network
+        if (event.error === 'network' || event.error === 'service-not-allowed') {
+          await startAudioRecordingFallback();
+          return;
+        }
+        if (event.error === 'not-allowed') {
+          setError('Trình duyệt đang chặn quyền Micro. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ để cho phép Micro.');
+          return;
+        }
+        if (event.error !== 'no-speech' && event.error !== 'aborted') {
+          await startAudioRecordingFallback();
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+        setRecordingMode(null);
+      };
+
+      recognitionRef.current = recognition;
+      setRecordingMode('speech');
+      setIsListening(true);
+      recognition.start();
+    } catch {
+      await startAudioRecordingFallback();
+    }
   };
 
   const handleAnalyzeText = async () => {
@@ -117,7 +231,7 @@ export function VoiceFoodModal({
         setError('AI chưa nhận diện được món ăn nào. Bạn thử nói rõ hơn nhé!');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể phân tích giọng nói.');
+      setError(err instanceof Error ? err.message : 'Không thể phân tích câu nói.');
     } finally {
       setIsParsing(false);
     }
@@ -144,6 +258,7 @@ export function VoiceFoodModal({
 
   const handleClose = () => {
     stopListening();
+    stopAudioStream();
     onClose();
   };
 
@@ -177,6 +292,7 @@ export function VoiceFoodModal({
         <div className="flex flex-col items-center gap-2.5 rounded-3xl bg-emerald-50/60 border border-emerald-100 p-4">
           <button
             type="button"
+            disabled={isParsing}
             onClick={isListening ? stopListening : startListening}
             className={`flex h-16 w-16 items-center justify-center rounded-full text-white shadow-lg transition-all ${
               isListening
@@ -186,8 +302,12 @@ export function VoiceFoodModal({
           >
             {isListening ? <MicOff className="h-7 w-7" /> : <Mic className="h-7 w-7" />}
           </button>
-          <p className="text-xs font-bold text-slate-700">
-            {isListening ? 'Đang lắng nghe... Bấm để dừng' : 'Chạm Micro để nói món vừa ăn'}
+          <p className="text-xs font-bold text-slate-700 text-center">
+            {isListening
+              ? recordingMode === 'audio'
+                ? 'Đang ghi âm... Bấm lại Micro để dừng & gửi AI'
+                : 'Đang nghe... Bấm lại Micro khi nói xong'
+              : 'Chạm Micro để nói món vừa ăn'}
           </p>
           <p className="text-[10px] text-slate-500 text-center">
             Ví dụ: &quot;Trưa nay ăn 1 bát cơm, 100g thịt kho và 1 đĩa rau muống luộc&quot;

@@ -571,6 +571,82 @@ CHỈ TRẢ VỀ DUY NHẤT 1 MẢNG JSON hợp lệ:
   }));
 }
 
+export async function parseVoiceAudioLog(
+  apiKey: string,
+  base64Audio: string,
+  mimeType: string,
+  defaultMealType: MealType
+): Promise<{ transcript: string; items: VoiceParsedFoodItem[] }> {
+  if (!apiKey.trim()) {
+    throw new Error('Chưa cấu hình Gemini API Key.');
+  }
+
+  const prompt = `Bạn là chuyên gia dinh dưỡng Việt Nam. Hãy nghe đoạn ghi âm tiếng Việt đính kèm, chép lại câu người dùng nói vào "transcript", sau đó tách từng món ăn riêng biệt, xác định bữa ăn phù hợp (mặc định "${defaultMealType}" nếu không nói rõ bữa), ước lượng khẩu phần, Calo, Đạm, Tinh bột, Béo và gắn nhãn colorTag ("green", "yellow", hoặc "red").
+
+CHỈ TRẢ VỀ DUY NHẤT 1 OBJECT JSON hợp lệ:
+{
+  "transcript": "Nội dung người dùng đã nói",
+  "items": [
+    {
+      "foodName": "Tên món ăn",
+      "portion": "1 bát",
+      "mealType": "lunch",
+      "calories": 200,
+      "protein": 4,
+      "carbs": 44,
+      "fat": 1,
+      "colorTag": "yellow"
+    }
+  ]
+}`;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await callGeminiAPI(apiKey, {
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          {
+            inlineData: {
+              mimeType,
+              data: base64Audio,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+  });
+
+  const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  const parsed = JSON.parse(extractJsonText(rawText)) as {
+    transcript?: string;
+    items?: Array<Partial<VoiceParsedFoodItem>>;
+  };
+
+  const items: VoiceParsedFoodItem[] = (Array.isArray(parsed.items) ? parsed.items : []).map(
+    (item) => ({
+      foodName: item.foodName || 'Món ăn',
+      portion: item.portion || '1 phần',
+      mealType: (['breakfast', 'lunch', 'dinner', 'snack'].includes(item.mealType || '')
+        ? item.mealType
+        : defaultMealType) as MealType,
+      calories: Math.max(0, Math.round(Number(item.calories) || 0)),
+      protein: Math.max(0, Math.round(Number(item.protein) || 0)),
+      carbs: Math.max(0, Math.round(Number(item.carbs) || 0)),
+      fat: Math.max(0, Math.round(Number(item.fat) || 0)),
+      colorTag: (item.colorTag === 'green' || item.colorTag === 'yellow' || item.colorTag === 'red'
+        ? item.colorTag
+        : 'yellow') as FoodColorTag,
+    })
+  );
+
+  return {
+    transcript: parsed.transcript || '',
+    items,
+  };
+}
+
 export interface WatchScreenshotResult {
   steps: number;
   activeCalories: number;
