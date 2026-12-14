@@ -22,6 +22,7 @@ import type {
 import type { LunarDateInfo } from '../utils/lunarCalendar';
 import type { WeatherInfo } from '../hooks/useWeather';
 import { generateMealPlan, generateShoppingList } from '../services/geminiService';
+import { generateInstantMealSuggestions } from '../utils/mealSuggestions';
 
 interface MealPlanTabProps {
   apiKey: string;
@@ -53,6 +54,13 @@ export function MealPlanTab({
   const [error, setError] = useState<string | null>(null);
   const [mealPlan, setMealPlan] = useState<AIMealPlan | null>(null);
   const [addedIndices, setAddedIndices] = useState<Record<number, boolean>>({});
+  const [addedInstant, setAddedInstant] = useState<Record<number, boolean>>({});
+
+  const instantSuggestion = generateInstantMealSuggestions(profile, metrics, {
+    lunarInfo,
+    weather,
+    cycleStatus,
+  });
 
   const [shoppingList, setShoppingList] = useState<ShoppingItem[]>(() => {
     try {
@@ -151,6 +159,71 @@ export function MealPlanTab({
           )}
         </div>
       </div>
+
+      {/* Instant Auto-Calculated Meal Suggestions */}
+      {!mealPlan && (
+        <div className="glass-card rounded-3xl p-4 space-y-3 border border-emerald-100">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                Gợi ý tự động • {instantSuggestion.ageGroupLabel}
+              </span>
+              <h2 className="text-sm font-extrabold text-slate-800 mt-1">
+                Thực đơn chuẩn theo Tuổi, Chiều cao & Cân nặng
+              </h2>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-600">{instantSuggestion.summary}</p>
+          <div className="space-y-2">
+            {instantSuggestion.meals.map((item, idx) => {
+              const isAdded = Boolean(addedInstant[idx]);
+              return (
+                <div
+                  key={item.mealType}
+                  className="flex items-center justify-between gap-2 rounded-2xl bg-white/85 border border-slate-100 p-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-extrabold uppercase text-emerald-600">
+                        {item.mealLabel}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-400">
+                        • {item.calories} kcal (Đạm {item.protein}g • Carb {item.carbs}g • Béo {item.fat}g)
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-slate-800 truncate">{item.foodName}</p>
+                    <p className="text-[10px] text-slate-500 truncate">{item.ingredients}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isAdded}
+                    onClick={() => {
+                      onAddFood({
+                        mealType: item.mealType,
+                        foodName: item.foodName,
+                        portion: item.ingredients,
+                        calories: item.calories,
+                        protein: item.protein,
+                        carbs: item.carbs,
+                        fat: item.fat,
+                      });
+                      setAddedInstant((prev) => ({ ...prev, [idx]: true }));
+                    }}
+                    className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold shrink-0 transition ${
+                      isAdded
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-emerald-500 text-white hover:bg-emerald-600'
+                    }`}
+                  >
+                    {isAdded ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                    {isAdded ? 'Đã thêm' : 'Thêm'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Configuration Form */}
       <form onSubmit={handleGenerate} className="glass-card rounded-3xl p-5 space-y-4">

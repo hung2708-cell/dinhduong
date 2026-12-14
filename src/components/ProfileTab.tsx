@@ -3,17 +3,20 @@ import type { Auth, User } from 'firebase/auth';
 import {
   Activity,
   CalendarHeart,
+  Check,
   Cloud,
   CloudOff,
   Fingerprint,
   Flame,
   LogIn,
   LogOut,
+  Plus,
   RefreshCw,
   Scale,
   Trash2,
   UserCheck,
   Users,
+  Utensils,
 } from 'lucide-react';
 import type {
   ActivityLevel,
@@ -21,6 +24,7 @@ import type {
   BodyMetrics,
   CycleData,
   CycleStatus,
+  FoodEntry,
   Gender,
   GoalType,
   OwnerAccount,
@@ -35,6 +39,7 @@ import {
   getTodayISO,
   GOAL_LABELS,
 } from '../utils/calculations';
+import { generateInstantMealSuggestions } from '../utils/mealSuggestions';
 import {
   loginWithEmail,
   loginWithGoogle,
@@ -62,6 +67,7 @@ interface ProfileTabProps {
   firebaseError: string | null;
   isCloudConnected: boolean;
   onUpdateProfile: (next: UserProfile) => void;
+  onAddFood: (entry: Omit<FoodEntry, 'id' | 'createdAt'>) => void;
   onPushLocalToCloud: () => Promise<void>;
 }
 
@@ -84,6 +90,7 @@ export function ProfileTab({
   firebaseError,
   isCloudConnected,
   onUpdateProfile,
+  onAddFood,
   onPushLocalToCloud,
 }: ProfileTabProps) {
   // Firebase Auth form state
@@ -98,6 +105,9 @@ export function ProfileTab({
   const [bioMsg, setBioMsg] = useState<string | null>(null);
   const [bioErr, setBioErr] = useState<string | null>(null);
   const [bioBusy, setBioBusy] = useState(false);
+  const [addedMealsMap, setAddedMealsMap] = useState<Record<string, boolean>>({});
+
+  const instantPlan = generateInstantMealSuggestions(profile, metrics, { cycleStatus });
 
   // Local text state for numeric inputs so user can clear all digits freely
   const [ageText, setAgeText] = useState(String(profile.age));
@@ -391,6 +401,98 @@ export function ProfileTab({
               <p className="text-sm font-extrabold text-rose-500">{metrics.targetFat}g</p>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Auto-calculated Daily Meal Suggestions from Age/Height/Weight */}
+      <div className="glass-card rounded-3xl p-5 space-y-3 border border-emerald-100">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600">
+              <Utensils className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-800">
+                Gợi ý món ăn phù hợp trong ngày
+              </h2>
+              <p className="text-[11px] text-slate-500">{instantPlan.ageGroupLabel}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const nextMap: Record<string, boolean> = {};
+              instantPlan.meals.forEach((m) => {
+                onAddFood({
+                  mealType: m.mealType,
+                  foodName: m.foodName,
+                  portion: m.ingredients,
+                  calories: m.calories,
+                  protein: m.protein,
+                  carbs: m.carbs,
+                  fat: m.fat,
+                });
+                nextMap[m.mealType] = true;
+              });
+              setAddedMealsMap(nextMap);
+            }}
+            className="rounded-xl bg-emerald-500 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-emerald-600 shrink-0"
+          >
+            + Thêm cả ngày
+          </button>
+        </div>
+
+        <p className="text-[11px] text-emerald-800 bg-emerald-50/70 rounded-2xl px-3 py-2">
+          {instantPlan.summary}
+        </p>
+
+        <div className="space-y-2">
+          {instantPlan.meals.map((m) => {
+            const added = Boolean(addedMealsMap[m.mealType]);
+            return (
+              <div
+                key={m.mealType}
+                className="flex items-center justify-between gap-2 rounded-2xl bg-white/85 border border-slate-100 p-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase text-emerald-600">
+                      {m.mealLabel}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400">
+                      • {m.calories} kcal
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-800 truncate">{m.foodName}</p>
+                  <p className="text-[10px] text-slate-500 truncate">{m.ingredients}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={added}
+                  onClick={() => {
+                    onAddFood({
+                      mealType: m.mealType,
+                      foodName: m.foodName,
+                      portion: m.ingredients,
+                      calories: m.calories,
+                      protein: m.protein,
+                      carbs: m.carbs,
+                      fat: m.fat,
+                    });
+                    setAddedMealsMap((prev) => ({ ...prev, [m.mealType]: true }));
+                  }}
+                  className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold shrink-0 transition ${
+                    added
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/20'
+                  }`}
+                >
+                  {added ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                  {added ? 'Đã thêm' : 'Thêm'}
+                </button>
+              </div>
+            );
+          })}
         </div>
       </div>
 

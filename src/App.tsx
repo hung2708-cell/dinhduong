@@ -264,6 +264,7 @@ export function App() {
             firebaseError={firebaseError}
             isCloudConnected={isCloudConnected}
             onUpdateProfile={updateProfile}
+            onAddFood={(entry) => addFoodEntry(entry, todayISO)}
             onPushLocalToCloud={pushLocalDataToCloud}
           />
         )}
