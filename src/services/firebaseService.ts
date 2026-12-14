@@ -20,6 +20,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import type {
+  CalendarReminder,
   CustomFood,
   CycleData,
   DailyLog,
@@ -115,6 +116,14 @@ export async function saveCustomFoodsCloud(
   await setDoc(doc(db, 'users', uid), { customFoods, updatedAt: Date.now() }, { merge: true });
 }
 
+export async function saveRemindersCloud(
+  db: Firestore,
+  uid: string,
+  reminders: CalendarReminder[]
+) {
+  await setDoc(doc(db, 'users', uid), { reminders, updatedAt: Date.now() }, { merge: true });
+}
+
 export async function saveDailyLogCloud(db: Firestore, uid: string, log: DailyLog) {
   const totals = log.meals.reduce(
     (acc, m) => ({
@@ -154,6 +163,7 @@ export function subscribeUserCloudData(
     onProfile: (profile: UserProfile) => void;
     onFastingState: (fastingState: FastingState) => void;
     onCustomFoods: (customFoods: CustomFood[]) => void;
+    onReminders?: (reminders: CalendarReminder[]) => void;
     onDailyLogs: (logs: Record<string, DailyLog>) => void;
     onWeightHistory: (records: WeightRecord[]) => void;
   }
@@ -168,6 +178,9 @@ export function subscribeUserCloudData(
     }
     if (Array.isArray(data?.customFoods)) {
       handlers.onCustomFoods(data.customFoods as CustomFood[]);
+    }
+    if (Array.isArray(data?.reminders) && handlers.onReminders) {
+      handlers.onReminders(data.reminders as CalendarReminder[]);
     }
   });
 

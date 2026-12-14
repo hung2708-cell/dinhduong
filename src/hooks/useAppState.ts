@@ -4,6 +4,7 @@ import type { Firestore } from 'firebase/firestore';
 import type {
   AppSettings,
   BiometricLockSettings,
+  CalendarReminder,
   CustomFood,
   CycleData,
   DailyLog,
@@ -30,6 +31,7 @@ import {
   saveMemberCycleCloud,
   saveMemberDayCloud,
   saveMembersListCloud,
+  saveRemindersCloud,
   saveUserProfileCloud,
   saveWeightRecordCloud,
   subscribeAuth,
@@ -51,6 +53,7 @@ const KEYS = {
   ACTIVE_MEMBER_ID: 'nutrimint_active_member_id_v1',
   BIOMETRIC_LOCK: 'nutrimint_biometric_lock_v1',
   LOGGED_OUT_FLAG: 'nutrimint_logged_out_v1',
+  REMINDERS: 'nutrimint_calendar_reminders_v1',
 };
 
 const AVATAR_COLORS = [
@@ -150,6 +153,10 @@ export function useAppState() {
     readStorage<CustomFood[]>(KEYS.CUSTOM_FOODS, [])
   );
 
+  const [reminders, setReminders] = useState<CalendarReminder[]>(() =>
+    readStorage<CalendarReminder[]>(KEYS.REMINDERS, [])
+  );
+
   const settings = useMemo<AppSettings>(
     () => ({
       geminiApiKey: getGeminiApiKey(),
@@ -227,6 +234,10 @@ export function useAppState() {
   useEffect(() => {
     localStorage.setItem(KEYS.BIOMETRIC_LOCK, JSON.stringify(biometricLock));
   }, [biometricLock]);
+
+  useEffect(() => {
+    localStorage.setItem(KEYS.REMINDERS, JSON.stringify(reminders));
+  }, [reminders]);
 
   // Initialize Firebase when config changes
   useEffect(() => {
@@ -310,6 +321,9 @@ export function useAppState() {
       onFastingState: () => {},
       onCustomFoods: (cloudFoods) => {
         setCustomFoods(cloudFoods);
+      },
+      onReminders: (cloudReminders) => {
+        setReminders(cloudReminders);
       },
       onDailyLogs: () => {},
       onWeightHistory: () => {},
@@ -537,6 +551,67 @@ export function useAppState() {
     [firebaseDb, firebaseUser]
   );
 
+  const addReminder = useCallback(
+    (input: Omit<CalendarReminder, 'id' | 'completed' | 'createdAt'>) => {
+      const created: CalendarReminder = {
+        ...input,
+        id: `rem-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        completed: false,
+        createdAt: Date.now(),
+      };
+      setReminders((prev) => {
+        const next = [...prev, created].sort((a, b) =>
+          `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)
+        );
+        if (firebaseDb && firebaseUser) {
+          saveRemindersCloud(firebaseDb, firebaseUser.uid, next).catch(console.error);
+        }
+        return next;
+      });
+      return created;
+    },
+    [firebaseDb, firebaseUser]
+  );
+
+  const toggleReminder = useCallback(
+    (id: string) => {
+      setReminders((prev) => {
+        const next = prev.map((r) => (r.id === id ? { ...r, completed: !r.completed } : r));
+        if (firebaseDb && firebaseUser) {
+          saveRemindersCloud(firebaseDb, firebaseUser.uid, next).catch(console.error);
+        }
+        return next;
+      });
+    },
+    [firebaseDb, firebaseUser]
+  );
+
+  const deleteReminder = useCallback(
+    (id: string) => {
+      setReminders((prev) => {
+        const next = prev.filter((r) => r.id !== id);
+        if (firebaseDb && firebaseUser) {
+          saveRemindersCloud(firebaseDb, firebaseUser.uid, next).catch(console.error);
+        }
+        return next;
+      });
+    },
+    [firebaseDb, firebaseUser]
+  );
+
+  const markReminderNotified = useCallback(
+    (id: string) => {
+      setReminders((prev) => {
+        const next = prev.map((r) => (r.id === id ? { ...r, notifiedAt: Date.now() } : r));
+        if (firebaseDb && firebaseUser) {
+          saveRemindersCloud(firebaseDb, firebaseUser.uid, next).catch(console.error);
+        }
+        return next;
+      });
+    },
+    [firebaseDb, firebaseUser]
+  );
+
   const upsertDailyLog = useCallback(
     (date: string, updater: (prev: DailyLog) => DailyLog) => {
       updateActiveMember((m) => {
@@ -725,6 +800,11 @@ export function useAppState() {
     customFoods,
     addCustomFood,
     deleteCustomFood,
+    reminders,
+    addReminder,
+    toggleReminder,
+    deleteReminder,
+    markReminderNotified,
     settings,
     firebaseAuth,
     firebaseDb,

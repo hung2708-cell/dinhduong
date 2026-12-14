@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type {
   BodyMetrics,
+  CalendarReminder,
   CustomFood,
   CycleData,
   CycleStatus,
@@ -60,6 +61,16 @@ interface HomeTabProps {
   onUpdateCycle: (next: CycleData) => void;
   weather: WeatherInfo;
   customFoods: CustomFood[];
+  reminders: CalendarReminder[];
+  calendarNotification: {
+    permission: NotificationPermission;
+    isSupported: boolean;
+    requestPermission: () => Promise<boolean>;
+    sendTestNotification: () => Promise<boolean>;
+  };
+  onAddReminder: (input: Omit<CalendarReminder, 'id' | 'completed' | 'createdAt'>) => void;
+  onToggleReminder: (id: string) => void;
+  onDeleteReminder: (id: string) => void;
   onSaveCustomFood: (food: Omit<CustomFood, 'id' | 'createdAt'>) => CustomFood;
   onDeleteCustomFood: (id: string) => void;
   onAddWater: (deltaMl: number) => void;
@@ -89,6 +100,11 @@ export function HomeTab({
   onUpdateCycle,
   weather,
   customFoods,
+  reminders,
+  calendarNotification,
+  onAddReminder,
+  onToggleReminder,
+  onDeleteReminder,
   onSaveCustomFood,
   onDeleteCustomFood,
   onAddWater,
@@ -297,6 +313,27 @@ export function HomeTab({
 
       {/* Weather Widget */}
       <WeatherWidget weather={weather} />
+
+      {/* Today's Calendar Reminders Quick Banner */}
+      {(() => {
+        const pending = reminders.filter((r) => r.date === selectedDate && !r.completed);
+        if (pending.length === 0) return null;
+        return (
+          <button
+            type="button"
+            onClick={() => setShowLunarModal(true)}
+            className="w-full glass-card rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2 border border-sky-200 bg-sky-50/70 text-left hover:bg-sky-50 transition"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Bell className="h-4 w-4 text-sky-600 shrink-0" />
+              <span className="truncate text-xs font-bold text-sky-900">
+                {pending.length} việc cần làm: {pending[0].title} ({pending[0].time})
+              </span>
+            </div>
+            <span className="text-[11px] font-bold text-sky-600 shrink-0">Xem lịch →</span>
+          </button>
+        );
+      })()}
 
       {/* Date Selector Bar (Hôm qua / Chọn lịch / Hôm nay) */}
       <div className="glass-card rounded-2xl p-1.5 flex items-center gap-1.5">
@@ -939,6 +976,14 @@ export function HomeTab({
         isOpen={showLunarModal}
         initialDateISO={selectedDate}
         todayISO={todayISO}
+        reminders={reminders}
+        notificationPermission={calendarNotification.permission}
+        isNotificationSupported={calendarNotification.isSupported}
+        onRequestNotification={calendarNotification.requestPermission}
+        onTestNotification={calendarNotification.sendTestNotification}
+        onAddReminder={onAddReminder}
+        onToggleReminder={onToggleReminder}
+        onDeleteReminder={onDeleteReminder}
         onClose={() => setShowLunarModal(false)}
         onSelectDate={onSelectDate}
       />

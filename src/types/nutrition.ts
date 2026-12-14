@@ -187,3 +187,15 @@ export interface BiometricLockSettings {
   credentialId: string | null;
   pinCode: string; // 4-digit fallback PIN
 }
+
+export interface CalendarReminder {
+  id: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
+  title: string;
+  note?: string;
+  notifyEnabled: boolean;
+  completed: boolean;
+  notifiedAt?: number;
+  createdAt: number;
+}

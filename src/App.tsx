@@ -11,6 +11,7 @@ import { OwnerAuthModal } from './components/OwnerAuthModal';
 import { ProfileTab } from './components/ProfileTab';
 import { StatsTab } from './components/StatsTab';
 import { useAppState } from './hooks/useAppState';
+import { useCalendarReminders } from './hooks/useCalendarReminders';
 import { useWeather } from './hooks/useWeather';
 import { convertSolarToLunar } from './utils/lunarCalendar';
 
@@ -49,6 +50,11 @@ export function App() {
     customFoods,
     addCustomFood,
     deleteCustomFood,
+    reminders,
+    addReminder,
+    toggleReminder,
+    deleteReminder,
+    markReminderNotified,
     settings,
     firebaseAuth,
     firebaseUser,
@@ -71,6 +77,8 @@ export function App() {
   const [isBiometricUnlocked, setIsBiometricUnlocked] = useState(
     () => !biometricLock.enabled
   );
+
+  const calendarNotification = useCalendarReminders(reminders, markReminderNotified);
 
   const todayLunarInfo = useMemo(() => convertSolarToLunar(todayISO), [todayISO]);
 
@@ -158,6 +166,11 @@ export function App() {
             onUpdateCycle={updateCycleData}
             weather={weather}
             customFoods={customFoods}
+            reminders={reminders}
+            calendarNotification={calendarNotification}
+            onAddReminder={addReminder}
+            onToggleReminder={toggleReminder}
+            onDeleteReminder={deleteReminder}
             onSaveCustomFood={addCustomFood}
             onDeleteCustomFood={deleteCustomFood}
             onAddWater={(delta) => addWater(delta)}
