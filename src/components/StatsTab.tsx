@@ -36,6 +36,7 @@ import {
   getTodayISO,
 } from '../utils/calculations';
 import { exportNutritionExcel, exportNutritionPDF } from '../utils/exportReports';
+import { BMIChartCard } from './BMIChartCard';
 
 ChartJS.register(
   CategoryScale,
@@ -383,6 +384,9 @@ export function StatsTab({
           <p className="text-base font-extrabold text-sky-600">{waterSuccessRate}%</p>
         </div>
       </div>
+
+      {/* BMI Classification Chart */}
+      <BMIChartCard profile={profile} metrics={metrics} />
 
       {/* Weight Line Chart */}
       <div className="glass-card rounded-3xl p-5 space-y-3">

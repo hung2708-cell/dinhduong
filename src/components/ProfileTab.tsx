@@ -40,6 +40,7 @@ import {
   GOAL_LABELS,
 } from '../utils/calculations';
 import { generateInstantMealSuggestions } from '../utils/mealSuggestions';
+import { BMIChartCard } from './BMIChartCard';
 import {
   loginWithEmail,
   loginWithGoogle,
@@ -403,6 +404,9 @@ export function ProfileTab({
           </div>
         </div>
       </div>
+
+      {/* BMI Classification Chart for Selected Member */}
+      <BMIChartCard profile={profile} metrics={metrics} />
 
       {/* Auto-calculated Daily Meal Suggestions from Age/Height/Weight */}
       <div className="glass-card rounded-3xl p-5 space-y-3 border border-emerald-100">
