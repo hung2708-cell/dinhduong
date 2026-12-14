@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { BiometricLockScreen } from './components/BiometricLockScreen';
 import { BottomNav, type TabKey } from './components/BottomNav';
@@ -99,6 +99,14 @@ export function App() {
     localStorage.setItem('nutrimint_bio_unlocked_at_v1', String(Date.now()));
     setIsBiometricUnlocked(true);
   };
+
+  // Once logged in as Owner, do not force an extra vercel.app biometric verification popup
+  useEffect(() => {
+    if (ownerAccount) {
+      localStorage.setItem('nutrimint_bio_unlocked_at_v1', String(Date.now()));
+      setIsBiometricUnlocked(true);
+    }
+  }, [ownerAccount]);
 
   const calendarNotification = useCalendarReminders(reminders, markReminderNotified);
 
