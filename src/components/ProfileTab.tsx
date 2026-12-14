@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Auth, User } from 'firebase/auth';
 import {
   Activity,
@@ -96,6 +96,19 @@ export function ProfileTab({
   const [bioMsg, setBioMsg] = useState<string | null>(null);
   const [bioErr, setBioErr] = useState<string | null>(null);
   const [bioBusy, setBioBusy] = useState(false);
+
+  // Local text state for numeric inputs so user can clear all digits freely
+  const [ageText, setAgeText] = useState(String(profile.age));
+  const [heightText, setHeightText] = useState(String(profile.heightCm));
+  const [weightText, setWeightText] = useState(String(profile.weightKg));
+  const [targetWeightText, setTargetWeightText] = useState(String(profile.targetWeightKg));
+
+  useEffect(() => {
+    setAgeText(String(profile.age));
+    setHeightText(String(profile.heightCm));
+    setWeightText(String(profile.weightKg));
+    setTargetWeightText(String(profile.targetWeightKg));
+  }, [activeMemberId, profile.age, profile.heightCm, profile.weightKg, profile.targetWeightKg]);
 
   const handleToggleBiometric = async () => {
     setBioErr(null);
@@ -400,10 +413,23 @@ export function ProfileTab({
             <label className="block text-xs font-semibold text-slate-600 mb-1">Tuổi</label>
             <input
               type="number"
+              inputMode="numeric"
               min={10}
               max={100}
-              value={profile.age}
-              onChange={(e) => handleFieldChange('age', Number(e.target.value) || 25)}
+              value={ageText}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setAgeText(raw);
+                const num = Number(raw);
+                if (raw !== '' && !Number.isNaN(num) && num > 0) {
+                  handleFieldChange('age', num);
+                }
+              }}
+              onBlur={() => {
+                if (ageText === '' || Number(ageText) <= 0) {
+                  setAgeText(String(profile.age));
+                }
+              }}
               className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
             />
           </div>
@@ -434,10 +460,23 @@ export function ProfileTab({
             </label>
             <input
               type="number"
+              inputMode="decimal"
               min={100}
               max={230}
-              value={profile.heightCm}
-              onChange={(e) => handleFieldChange('heightCm', Number(e.target.value) || 160)}
+              value={heightText}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setHeightText(raw);
+                const num = Number(raw);
+                if (raw !== '' && !Number.isNaN(num) && num > 0) {
+                  handleFieldChange('heightCm', num);
+                }
+              }}
+              onBlur={() => {
+                if (heightText === '' || Number(heightText) <= 0) {
+                  setHeightText(String(profile.heightCm));
+                }
+              }}
               className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
             />
           </div>
@@ -448,11 +487,24 @@ export function ProfileTab({
             </label>
             <input
               type="number"
+              inputMode="decimal"
               step="0.1"
               min={30}
               max={250}
-              value={profile.weightKg}
-              onChange={(e) => handleFieldChange('weightKg', Number(e.target.value) || 55)}
+              value={weightText}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setWeightText(raw);
+                const num = Number(raw);
+                if (raw !== '' && !Number.isNaN(num) && num > 0) {
+                  handleFieldChange('weightKg', num);
+                }
+              }}
+              onBlur={() => {
+                if (weightText === '' || Number(weightText) <= 0) {
+                  setWeightText(String(profile.weightKg));
+                }
+              }}
               className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
             />
           </div>
@@ -463,11 +515,24 @@ export function ProfileTab({
             </label>
             <input
               type="number"
+              inputMode="decimal"
               step="0.1"
               min={30}
               max={250}
-              value={profile.targetWeightKg}
-              onChange={(e) => handleFieldChange('targetWeightKg', Number(e.target.value) || 52)}
+              value={targetWeightText}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setTargetWeightText(raw);
+                const num = Number(raw);
+                if (raw !== '' && !Number.isNaN(num) && num > 0) {
+                  handleFieldChange('targetWeightKg', num);
+                }
+              }}
+              onBlur={() => {
+                if (targetWeightText === '' || Number(targetWeightText) <= 0) {
+                  setTargetWeightText(String(profile.targetWeightKg));
+                }
+              }}
               className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
             />
           </div>
