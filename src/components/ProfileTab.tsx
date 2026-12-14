@@ -29,7 +29,9 @@ import type {
 } from '../types/nutrition';
 import {
   ACTIVITY_LABELS,
+  calculateAgeFromBirthDate,
   calculateBodyMetrics,
+  getEffectiveAge,
   getTodayISO,
   GOAL_LABELS,
 } from '../utils/calculations';
@@ -103,12 +105,14 @@ export function ProfileTab({
   const [weightText, setWeightText] = useState(String(profile.weightKg));
   const [targetWeightText, setTargetWeightText] = useState(String(profile.targetWeightKg));
 
+  const effectiveAge = getEffectiveAge(profile);
+
   useEffect(() => {
-    setAgeText(String(profile.age));
+    setAgeText(String(effectiveAge));
     setHeightText(String(profile.heightCm));
     setWeightText(String(profile.weightKg));
     setTargetWeightText(String(profile.targetWeightKg));
-  }, [activeMemberId, profile.age, profile.heightCm, profile.weightKg, profile.targetWeightKg]);
+  }, [activeMemberId, effectiveAge, profile.heightCm, profile.weightKg, profile.targetWeightKg]);
 
   const handleToggleBiometric = async () => {
     setBioErr(null);
@@ -412,7 +416,36 @@ export function ProfileTab({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Tuổi</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Ngày tháng năm sinh
+            </label>
+            <input
+              type="date"
+              max={getTodayISO()}
+              value={profile.birthDate || ''}
+              onChange={(e) => {
+                const bd = e.target.value;
+                if (!bd) {
+                  handleFieldChange('birthDate', undefined);
+                  return;
+                }
+                const computedAge = calculateAgeFromBirthDate(bd, profile.age);
+                onUpdateProfile({
+                  ...profile,
+                  birthDate: bd,
+                  age: computedAge,
+                  onboardingCompleted: true,
+                });
+                setAgeText(String(computedAge));
+              }}
+              className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Tuổi {profile.birthDate ? '(Tự động cộng hàng năm)' : ''}
+            </label>
             <input
               type="number"
               inputMode="numeric"
@@ -424,19 +457,24 @@ export function ProfileTab({
                 setAgeText(raw);
                 const num = Number(raw);
                 if (raw !== '' && !Number.isNaN(num) && num > 0) {
-                  handleFieldChange('age', num);
+                  onUpdateProfile({
+                    ...profile,
+                    birthDate: undefined,
+                    age: num,
+                    onboardingCompleted: true,
+                  });
                 }
               }}
               onBlur={() => {
                 if (ageText === '' || Number(ageText) <= 0) {
-                  setAgeText(String(profile.age));
+                  setAgeText(String(effectiveAge));
                 }
               }}
               className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
             />
           </div>
 
-          <div>
+          <div className="col-span-2">
             <label className="block text-xs font-semibold text-slate-600 mb-1">Giới tính</label>
             <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1">
               {(['female', 'male'] as Gender[]).map((g) => (

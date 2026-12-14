@@ -11,6 +11,7 @@ export type DietMode = 'Eat Clean' | 'Low-Carb' | 'Keto' | 'Cân bằng';
 export interface UserProfile {
   name: string;
   age: number;
+  birthDate?: string; // YYYY-MM-DD (auto-calculates age each year)
   gender: Gender;
   heightCm: number;
   weightKg: number;

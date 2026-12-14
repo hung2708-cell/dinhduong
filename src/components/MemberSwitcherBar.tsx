@@ -8,7 +8,12 @@ import type {
   TrackedMember,
   UserProfile,
 } from '../types/nutrition';
-import { ACTIVITY_LABELS, GOAL_LABELS } from '../utils/calculations';
+import {
+  ACTIVITY_LABELS,
+  calculateAgeFromBirthDate,
+  getTodayISO,
+  GOAL_LABELS,
+} from '../utils/calculations';
 
 interface MemberSwitcherBarProps {
   ownerAccount: OwnerAccount;
@@ -31,33 +36,39 @@ export function MemberSwitcherBar({
 
   const [name, setName] = useState('');
   const [role, setRole] = useState('Thành viên theo dõi');
-  const [age, setAge] = useState(28);
+  const [birthDate, setBirthDate] = useState('');
+  const [ageText, setAgeText] = useState('28');
   const [gender, setGender] = useState<Gender>('female');
-  const [heightCm, setHeightCm] = useState(162);
-  const [weightKg, setWeightKg] = useState(56);
-  const [targetWeightKg, setTargetWeightKg] = useState(52);
+  const [heightText, setHeightText] = useState('162');
+  const [weightText, setWeightText] = useState('56');
+  const [targetWeightText, setTargetWeightText] = useState('52');
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>('light');
   const [goal, setGoal] = useState<GoalType>('lose');
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const ageNum = birthDate
+      ? calculateAgeFromBirthDate(birthDate, Number(ageText) || 28)
+      : Math.max(10, Number(ageText) || 28);
     onAddMember({
       name: name.trim(),
       role: role.trim() || 'Thành viên theo dõi',
       profile: {
         name: name.trim(),
-        age,
+        age: ageNum,
+        birthDate: birthDate || undefined,
         gender,
-        heightCm,
-        weightKg,
-        targetWeightKg,
+        heightCm: Math.max(100, Number(heightText) || 162),
+        weightKg: Math.max(25, Number(weightText) || 56),
+        targetWeightKg: Math.max(25, Number(targetWeightText) || 52),
         activityLevel,
         goal,
         onboardingCompleted: true,
       },
     });
     setName('');
+    setBirthDate('');
     setShowAddModal(false);
   };
 
@@ -187,11 +198,33 @@ export function MemberSwitcherBar({
                 />
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-slate-600">Tuổi</label>
+                <label className="text-[11px] font-semibold text-slate-600">Ngày sinh</label>
+                <input
+                  type="date"
+                  max={getTodayISO()}
+                  value={birthDate}
+                  onChange={(e) => {
+                    const bd = e.target.value;
+                    setBirthDate(bd);
+                    if (bd) {
+                      setAgeText(String(calculateAgeFromBirthDate(bd, 28)));
+                    }
+                  }}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Tuổi {birthDate ? '(Tự động)' : ''}
+                </label>
                 <input
                   type="number"
-                  value={age}
-                  onChange={(e) => setAge(Number(e.target.value) || 25)}
+                  inputMode="numeric"
+                  value={ageText}
+                  onChange={(e) => {
+                    setBirthDate('');
+                    setAgeText(e.target.value);
+                  }}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-emerald-500"
                 />
               </div>
@@ -210,8 +243,9 @@ export function MemberSwitcherBar({
                 <label className="text-[11px] font-semibold text-slate-600">Chiều cao (cm)</label>
                 <input
                   type="number"
-                  value={heightCm}
-                  onChange={(e) => setHeightCm(Number(e.target.value) || 160)}
+                  inputMode="decimal"
+                  value={heightText}
+                  onChange={(e) => setHeightText(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-emerald-500"
                 />
               </div>
@@ -219,9 +253,10 @@ export function MemberSwitcherBar({
                 <label className="text-[11px] font-semibold text-slate-600">Cân nặng (kg)</label>
                 <input
                   type="number"
+                  inputMode="decimal"
                   step="0.1"
-                  value={weightKg}
-                  onChange={(e) => setWeightKg(Number(e.target.value) || 55)}
+                  value={weightText}
+                  onChange={(e) => setWeightText(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-emerald-500"
                 />
               </div>
@@ -229,13 +264,14 @@ export function MemberSwitcherBar({
                 <label className="text-[11px] font-semibold text-slate-600">Mục tiêu (kg)</label>
                 <input
                   type="number"
+                  inputMode="decimal"
                   step="0.1"
-                  value={targetWeightKg}
-                  onChange={(e) => setTargetWeightKg(Number(e.target.value) || 52)}
+                  value={targetWeightText}
+                  onChange={(e) => setTargetWeightText(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-emerald-500"
                 />
               </div>
-              <div>
+              <div className="col-span-2">
                 <label className="text-[11px] font-semibold text-slate-600">Vận động</label>
                 <select
                   value={activityLevel}

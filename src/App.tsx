@@ -77,9 +77,15 @@ export function App() {
     pushLocalDataToCloud,
   } = useAppState();
 
-  const [isBiometricUnlocked, setIsBiometricUnlocked] = useState(
-    () => !biometricLock.enabled
-  );
+  const [isBiometricUnlocked, setIsBiometricUnlocked] = useState(() => {
+    if (!biometricLock.enabled) return true;
+    return sessionStorage.getItem('nutrimint_bio_unlocked_v1') === '1';
+  });
+
+  const handleUnlockBiometric = () => {
+    sessionStorage.setItem('nutrimint_bio_unlocked_v1', '1');
+    setIsBiometricUnlocked(true);
+  };
 
   const calendarNotification = useCalendarReminders(reminders, markReminderNotified);
 
@@ -89,7 +95,7 @@ export function App() {
     return (
       <BiometricLockScreen
         settings={biometricLock}
-        onUnlock={() => setIsBiometricUnlocked(true)}
+        onUnlock={handleUnlockBiometric}
       />
     );
   }
@@ -246,7 +252,12 @@ export function App() {
             biometricLock={biometricLock}
             onUpdateBiometricLock={(next) => {
               setBiometricLock(next);
-              if (next.enabled) setIsBiometricUnlocked(true);
+              if (next.enabled) {
+                sessionStorage.setItem('nutrimint_bio_unlocked_v1', '1');
+                setIsBiometricUnlocked(true);
+              } else {
+                sessionStorage.removeItem('nutrimint_bio_unlocked_v1');
+              }
             }}
             firebaseAuth={firebaseAuth}
             firebaseUser={firebaseUser}

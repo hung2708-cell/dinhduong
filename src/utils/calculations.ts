@@ -78,12 +78,37 @@ export function evaluateAsianBMI(weightKg: number, heightCm: number) {
 }
 
 /**
+ * Calculate exact age in years from YYYY-MM-DD birthDate.
+ * Automatically increments each year on the birthday.
+ */
+export function calculateAgeFromBirthDate(birthDate: string, fallbackAge = 25): number {
+  if (!birthDate) return fallbackAge;
+  const parts = birthDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return fallbackAge;
+  const [by, bm, bd] = parts;
+  const today = new Date();
+  let age = today.getFullYear() - by;
+  const mDiff = today.getMonth() + 1 - bm;
+  if (mDiff < 0 || (mDiff === 0 && today.getDate() < bd)) {
+    age -= 1;
+  }
+  return Math.max(1, Math.min(120, age));
+}
+
+export function getEffectiveAge(profile: UserProfile): number {
+  if (profile.birthDate) {
+    return calculateAgeFromBirthDate(profile.birthDate, profile.age || 25);
+  }
+  return Math.max(profile.age || 25, 10);
+}
+
+/**
  * Calculate all body metrics using Mifflin-St Jeor and user goals
  */
 export function calculateBodyMetrics(profile: UserProfile): BodyMetrics {
   const weight = Math.max(profile.weightKg || 60, 25);
   const height = Math.max(profile.heightCm || 165, 100);
-  const age = Math.max(profile.age || 25, 10);
+  const age = getEffectiveAge(profile);
 
   const bmiInfo = evaluateAsianBMI(weight, height);
 
